@@ -236,7 +236,7 @@ cities.forEach((city, i) => {
     for (let j = 1; j <= arcSamples; j++) {
       const f = j / arcSamples;
       const c = geo.interpolateUsingFraction(f);
-      const h = 20000 + Math.sin(Math.PI * f);
+      const h = 90000 + Math.sin(Math.PI * f);
 
       const tt = Cesium.JulianDate.addSeconds(
         city.departure,
