@@ -297,41 +297,49 @@ const santa = viewer.entities.add({
   position,
 
   orientation: new Cesium.CallbackProperty((time, result) => {
-    const beforeTime = Cesium.JulianDate.addSeconds(
-      time, -30, new Cesium.JulianDate()
-    );
+  const beforeTime = Cesium.JulianDate.addSeconds(
+    time, -120, new Cesium.JulianDate()
+  );
 
-    const afterTime = Cesium.JulianDate.addSeconds(
-      time, 30, new Cesium.JulianDate()
-    );
+  const afterTime = Cesium.JulianDate.addSeconds(
+    time, 120, new Cesium.JulianDate()
+  );
 
-    const before = velocityOrientation.getValue(beforeTime);
-    const after = velocityOrientation.getValue(afterTime);
+  const before = velocityOrientation.getValue(beforeTime);
+  const current = velocityOrientation.getValue(time);
+  const after = velocityOrientation.getValue(afterTime);
 
-    if (!before || !after) {
-      return velocityOrientation.getValue(time);
-    }
+  if (!before || !current || !after) {
+    return current;
+  }
 
-    // Blend the direction before and after to soften turns
-    const smoothOrientation = Cesium.Quaternion.slerp(
-      before,
-      after,
-      0.5,
-      result || new Cesium.Quaternion()
-    );
+  // Smooth the turn across a wider time window
+  const firstBlend = Cesium.Quaternion.slerp(
+    before,
+    current,
+    0.5,
+    new Cesium.Quaternion()
+  );
 
-    // Keep the sleigh facing the correct direction
-    const correction = Cesium.Quaternion.fromAxisAngle(
-      Cesium.Cartesian3.UNIT_Z,
-      Cesium.Math.toRadians(270)
-    );
+  const smoothOrientation = Cesium.Quaternion.slerp(
+    firstBlend,
+    after,
+    0.5,
+    new Cesium.Quaternion()
+  );
 
-    return Cesium.Quaternion.multiply(
-      smoothOrientation,
-      correction,
-      result || new Cesium.Quaternion()
-    );
-  }, false),
+  // Keep the sleigh facing the correct direction
+  const correction = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_Z,
+    Cesium.Math.toRadians(270)
+  );
+
+  return Cesium.Quaternion.multiply(
+    smoothOrientation,
+    correction,
+    result || new Cesium.Quaternion()
+  );
+}, false),
 
   model: {
     uri: "./santa_-_norad_santa_tracker.glb",
