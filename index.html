@@ -378,6 +378,12 @@ cities.forEach((city, i) => {
   }
 });
 
+  // Smooth the movement between route samples.
+position.setInterpolationOptions({
+  interpolationDegree: 3,
+  interpolationAlgorithm: Cesium.HermitePolynomialApproximation
+});
+
   /* =====================================
    ✈️ Pre-calculated smooth banking
 ===================================== */
