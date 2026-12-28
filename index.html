@@ -399,84 +399,127 @@ const santa = viewer.entities.add({
 
   position: position,
 
-  orientation: new Cesium.CallbackProperty((time, result) => {
-    const rotation = velocityOrientation.getValue(time);
+  
+orientation: new Cesium.CallbackProperty((time, result) => {
 
-    if (!rotation) {
-      return undefined;
-    }
+  const rotation = velocityOrientation.getValue(time);
 
-    // Keep the existing model direction correction
-    const correction = Cesium.Quaternion.fromAxisAngle(
-      Cesium.Cartesian3.UNIT_Z,
-      Cesium.Math.toRadians(270)
+  if (!rotation) {
+    return undefined;
+  }
+
+  const correction = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_Z,
+    Cesium.Math.toRadians(270)
+  );
+
+  // Look 20 seconds either side of Santa
+  const beforeTime = Cesium.JulianDate.addSeconds(
+    time, -20, new Cesium.JulianDate()
+  );
+
+  const afterTime = Cesium.JulianDate.addSeconds(
+    time, 20, new Cesium.JulianDate()
+  );
+
+  const beforePosition = position.getValue(beforeTime);
+  const middlePosition = position.getValue(time);
+  const afterPosition = position.getValue(afterTime);
+
+  let bankAngle = 0;
+
+  if (beforePosition && middlePosition && afterPosition) {
+
+    // Create a local east-north-up reference frame
+    const enu = Cesium.Transforms.eastNorthUpToFixedFrame(
+      middlePosition
     );
 
-    
-    // Look at the route just before and after Santa
-    const beforeTime = Cesium.JulianDate.addSeconds(
-      time, -20, new Cesium.JulianDate()
+    const inverseEnu = Cesium.Matrix4.inverseTransformation(
+      enu,
+      new Cesium.Matrix4()
     );
 
-    const afterTime = Cesium.JulianDate.addSeconds(
-      time, 20, new Cesium.JulianDate()
+    // Calculate the incoming and outgoing directions
+    const incoming = Cesium.Cartesian3.subtract(
+      middlePosition,
+      beforePosition,
+      new Cesium.Cartesian3()
     );
 
-    const beforePosition = position.getValue(beforeTime);
-    const middlePosition = position.getValue(time);
-    const afterPosition = position.getValue(afterTime);
-
-    let bankAngle = 0;
-
-    if (beforePosition && middlePosition && afterPosition) {
-      const before = Cesium.Cartographic.fromCartesian(beforePosition);
-      const middle = Cesium.Cartographic.fromCartesian(middlePosition);
-      const after = Cesium.Cartographic.fromCartesian(afterPosition);
-
-      const firstLeg = new Cesium.EllipsoidGeodesic(before, middle);
-      const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
-
-      const headingChange = Math.atan2(
-        Math.sin(secondLeg.startHeading - firstLeg.endHeading),
-        Math.cos(secondLeg.startHeading - firstLeg.endHeading)
-      );
-
-      const turnStrength = Cesium.Math.clamp(
-        Math.abs(headingChange) / 0.35,
-        0,
-        1
-      );
-
-      const easedStrength =
-        turnStrength * turnStrength * (3 - 2 * turnStrength);
-
-      const maximumBank = Cesium.Math.toRadians(22);
-
-      bankAngle =
-        Math.sign(headingChange) * maximumBank * easedStrength;
-    }
-
-
-    // Apply the original orientation correction
-    const correctedRotation = Cesium.Quaternion.multiply(
-      rotation,
-      correction,
-      new Cesium.Quaternion()
+    const outgoing = Cesium.Cartesian3.subtract(
+      afterPosition,
+      middlePosition,
+      new Cesium.Cartesian3()
     );
 
-    // Add the sleigh's banking movement
-    const bank = Cesium.Quaternion.fromAxisAngle(
-      Cesium.Cartesian3.UNIT_Y,
-      bankAngle
+    // Convert both directions into local coordinates
+    const localIncoming = Cesium.Matrix4.multiplyByPointAsVector(
+      inverseEnu,
+      incoming,
+      new Cesium.Cartesian3()
     );
 
-    return Cesium.Quaternion.multiply(
-      correctedRotation,
-      bank,
-      result || new Cesium.Quaternion()
+    const localOutgoing = Cesium.Matrix4.multiplyByPointAsVector(
+      inverseEnu,
+      outgoing,
+      new Cesium.Cartesian3()
     );
 
-  }, false),
+    // Calculate their headings
+    const headingBefore = Math.atan2(
+      localIncoming.x,
+      localIncoming.y
+    );
+
+    const headingAfter = Math.atan2(
+      localOutgoing.x,
+      localOutgoing.y
+    );
+
+    // Calculate the shortest heading change
+    const headingChange = Math.atan2(
+      Math.sin(headingAfter - headingBefore),
+      Math.cos(headingAfter - headingBefore)
+    );
+
+    // Smoothly control the banking strength
+    const turnStrength = Cesium.Math.clamp(
+      Math.abs(headingChange) / 0.5,
+      0,
+      1
+    );
+
+    const easedStrength =
+      turnStrength * turnStrength * (3 - 2 * turnStrength);
+
+    const maximumBank = Cesium.Math.toRadians(22);
+
+    bankAngle =
+      Math.sign(headingChange) * maximumBank * easedStrength;
+  }
+
+  // Apply original model direction correction
+  const correctedRotation = Cesium.Quaternion.multiply(
+    rotation,
+    correction,
+    new Cesium.Quaternion()
+  );
+
+  // Apply banking
+  const bank = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_Y,
+    bankAngle
+  );
+
+  return Cesium.Quaternion.multiply(
+    correctedRotation,
+    bank,
+    result || new Cesium.Quaternion()
+  );
+
+}, false),
+
 
   model: {
     uri: "./santa_-_norad_santa_tracker.glb",
