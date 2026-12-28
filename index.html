@@ -289,6 +289,7 @@ cities.forEach((city, i) => {
    🎅 Santa entity
 ===================================== */
 
+
 const velocityOrientation =
   new Cesium.VelocityOrientationProperty(position);
 
@@ -309,16 +310,67 @@ const santa = viewer.entities.add({
       return undefined;
     }
 
+    // Keep the existing model direction correction
     const correction = Cesium.Quaternion.fromAxisAngle(
       Cesium.Cartesian3.UNIT_Z,
       Cesium.Math.toRadians(270)
     );
 
-    return Cesium.Quaternion.multiply(
+    // Look at the route just before and after Santa
+    const beforeTime = Cesium.JulianDate.addSeconds(
+      time, -45, new Cesium.JulianDate()
+    );
+
+    const afterTime = Cesium.JulianDate.addSeconds(
+      time, 45, new Cesium.JulianDate()
+    );
+
+    const beforePosition = position.getValue(beforeTime);
+    const middlePosition = position.getValue(time);
+    const afterPosition = position.getValue(afterTime);
+
+    let bankAngle = 0;
+
+    if (beforePosition && middlePosition && afterPosition) {
+      const before = Cesium.Cartographic.fromCartesian(beforePosition);
+      const middle = Cesium.Cartographic.fromCartesian(middlePosition);
+      const after = Cesium.Cartographic.fromCartesian(afterPosition);
+
+      const firstLeg = new Cesium.EllipsoidGeodesic(before, middle);
+      const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
+
+      const headingChange = Math.atan2(
+        Math.sin(secondLeg.startHeading - firstLeg.startHeading),
+        Math.cos(secondLeg.startHeading - firstLeg.startHeading)
+      );
+
+      // Bank into the turn, limited to 25 degrees
+      bankAngle = Cesium.Math.clamp(
+        -headingChange * 0.7,
+        Cesium.Math.toRadians(-25),
+        Cesium.Math.toRadians(25)
+      );
+    }
+
+    // Apply the original orientation correction
+    const correctedRotation = Cesium.Quaternion.multiply(
       rotation,
       correction,
+      new Cesium.Quaternion()
+    );
+
+    // Add the sleigh's banking movement
+    const bank = Cesium.Quaternion.fromAxisAngle(
+      Cesium.Cartesian3.UNIT_X,
+      bankAngle
+    );
+
+    return Cesium.Quaternion.multiply(
+      correctedRotation,
+      bank,
       result || new Cesium.Quaternion()
     );
+
   }, false),
 
   model: {
@@ -335,6 +387,7 @@ const santa = viewer.entities.add({
 });
 
 viewer.trackedEntity = santa;
+
 
 
 /* =====================================
