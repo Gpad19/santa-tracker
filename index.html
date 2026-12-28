@@ -287,71 +287,53 @@ cities.forEach((city, i) => {
    🎅 Santa entity
 ===================================== */
   
+/* =====================================
+   🎅 Santa entity
+===================================== */
+
 const velocityOrientation =
   new Cesium.VelocityOrientationProperty(position);
 
-orientation: new Cesium.CallbackProperty((time, result) => {
-  // Look 120 seconds behind and ahead to create a gradual turn
-  const beforeTime = Cesium.JulianDate.addSeconds(
-    time, -120, new Cesium.JulianDate()
-  );
+const santa = viewer.entities.add({
+  availability: new Cesium.TimeIntervalCollection([
+    new Cesium.TimeInterval({ start: santaStart, stop: santaEnd })
+  ]),
+  position,
 
-  const afterTime = Cesium.JulianDate.addSeconds(
-    time, 120, new Cesium.JulianDate()
-  );
-
-  const before = position.getValue(beforeTime);
-  const current = position.getValue(time);
-  const after = position.getValue(afterTime);
-
-  if (!before || !current || !after) {
-    return result;
-  }
-
-  // Direction across the whole look-ahead window
-  const direction = Cesium.Cartesian3.subtract(
-    after,
-    before,
-    new Cesium.Cartesian3()
-  );
-
-  // Convert direction into the local east/north frame
-  const enu = Cesium.Transforms.eastNorthUpToFixedFrame(current);
-  const inverseEnu = Cesium.Matrix4.inverse(
-    enu,
-    new Cesium.Matrix4()
-  );
-
-  const localDirection = Cesium.Matrix4.multiplyByPointAsVector(
-    inverseEnu,
-    direction,
-    new Cesium.Cartesian3()
-  );
-
-  // Calculate a smooth heading
-  const heading = Math.atan2(
-    localDirection.x,
-    localDirection.y
-  );
-
-  const smoothOrientation =
-    Cesium.Transforms.headingPitchRollQuaternion(
-      current,
-      new Cesium.HeadingPitchRoll(heading, 0, 0)
+  orientation: new Cesium.CallbackProperty((time, result) => {
+    const beforeTime = Cesium.JulianDate.addSeconds(
+      time, -120, new Cesium.JulianDate()
     );
 
-  // Keep the sleigh model facing the correct way
-  const correction = Cesium.Quaternion.fromAxisAngle(
-    Cesium.Cartesian3.UNIT_Z,
-    Cesium.Math.toRadians(270)
-  );
+    const afterTime = Cesium.JulianDate.addSeconds(
+      time, 120, new Cesium.JulianDate()
+    );
 
-  return Cesium.Quaternion.multiply(
-    smoothOrientation,
-    correction,
-    result || new Cesium.Quaternion()
-  );
-}, false),
+    const before = velocityOrientation.getValue(beforeTime);
+    const after = velocityOrientation.getValue(afterTime);
+
+    if (!before || !after) {
+      return velocityOrientation.getValue(time, result);
+    }
+
+    const smoothOrientation = Cesium.Quaternion.slerp(
+      before,
+      after,
+      0.5,
+      result || new Cesium.Quaternion()
+    );
+
+    const correction = Cesium.Quaternion.fromAxisAngle(
+      Cesium.Cartesian3.UNIT_Z,
+      Cesium.Math.toRadians(270)
+    );
+
+    return Cesium.Quaternion.multiply(
+      smoothOrientation,
+      correction,
+      result || new Cesium.Quaternion()
+    );
+  }, false),
 
   model: {
     uri: "./santa_-_norad_santa_tracker.glb",
@@ -366,8 +348,7 @@ orientation: new Cesium.CallbackProperty((time, result) => {
   }
 });
 
-
-viewer.trackedEntity = undefined;
+viewer.trackedEntity = santa;
 
 /* =====================================
    📌 Visited markers
