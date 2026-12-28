@@ -415,11 +415,11 @@ const santa = viewer.entities.add({
     
     // Look at the route just before and after Santa
     const beforeTime = Cesium.JulianDate.addSeconds(
-      time, -10, new Cesium.JulianDate()
+      time, -20, new Cesium.JulianDate()
     );
 
     const afterTime = Cesium.JulianDate.addSeconds(
-      time, 10, new Cesium.JulianDate()
+      time, 20, new Cesium.JulianDate()
     );
 
     const beforePosition = position.getValue(beforeTime);
