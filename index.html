@@ -290,13 +290,8 @@ cities.forEach((city, i) => {
 const velocityOrientation =
   new Cesium.VelocityOrientationProperty(position);
 
-const santa = viewer.entities.add({
-  availability: new Cesium.TimeIntervalCollection([
-    new Cesium.TimeInterval({ start: santaStart, stop: santaEnd })
-  ]),
-  position,
-
-  orientation: new Cesium.CallbackProperty((time, result) => {
+orientation: new Cesium.CallbackProperty((time, result) => {
+  // Look 120 seconds behind and ahead to create a gradual turn
   const beforeTime = Cesium.JulianDate.addSeconds(
     time, -120, new Cesium.JulianDate()
   );
@@ -305,30 +300,47 @@ const santa = viewer.entities.add({
     time, 120, new Cesium.JulianDate()
   );
 
-  const before = velocityOrientation.getValue(beforeTime);
-  const current = velocityOrientation.getValue(time);
-  const after = velocityOrientation.getValue(afterTime);
+  const before = position.getValue(beforeTime);
+  const current = position.getValue(time);
+  const after = position.getValue(afterTime);
 
   if (!before || !current || !after) {
-    return current;
+    return result;
   }
 
-  // Smooth the turn across a wider time window
-  const firstBlend = Cesium.Quaternion.slerp(
-    before,
-    current,
-    0.5,
-    new Cesium.Quaternion()
-  );
-
-  const smoothOrientation = Cesium.Quaternion.slerp(
-    firstBlend,
+  // Direction across the whole look-ahead window
+  const direction = Cesium.Cartesian3.subtract(
     after,
-    0.5,
-    new Cesium.Quaternion()
+    before,
+    new Cesium.Cartesian3()
   );
 
-  // Keep the sleigh facing the correct direction
+  // Convert direction into the local east/north frame
+  const enu = Cesium.Transforms.eastNorthUpToFixedFrame(current);
+  const inverseEnu = Cesium.Matrix4.inverse(
+    enu,
+    new Cesium.Matrix4()
+  );
+
+  const localDirection = Cesium.Matrix4.multiplyByPointAsVector(
+    inverseEnu,
+    direction,
+    new Cesium.Cartesian3()
+  );
+
+  // Calculate a smooth heading
+  const heading = Math.atan2(
+    localDirection.x,
+    localDirection.y
+  );
+
+  const smoothOrientation =
+    Cesium.Transforms.headingPitchRollQuaternion(
+      current,
+      new Cesium.HeadingPitchRoll(heading, 0, 0)
+    );
+
+  // Keep the sleigh model facing the correct way
   const correction = Cesium.Quaternion.fromAxisAngle(
     Cesium.Cartesian3.UNIT_Z,
     Cesium.Math.toRadians(270)
