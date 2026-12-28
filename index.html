@@ -316,13 +316,14 @@ const santa = viewer.entities.add({
       Cesium.Math.toRadians(270)
     );
 
+    
     // Look at the route just before and after Santa
     const beforeTime = Cesium.JulianDate.addSeconds(
-      time, -45, new Cesium.JulianDate()
+      time, -20, new Cesium.JulianDate()
     );
 
     const afterTime = Cesium.JulianDate.addSeconds(
-      time, 45, new Cesium.JulianDate()
+      time, 20, new Cesium.JulianDate()
     );
 
     const beforePosition = position.getValue(beforeTime);
@@ -344,13 +345,21 @@ const santa = viewer.entities.add({
         Math.cos(secondLeg.startHeading - firstLeg.startHeading)
       );
 
-      // Bank into the turn, limited to 25 degrees
-      bankAngle = Cesium.Math.clamp(
-        -headingChange * 0.7,
-        Cesium.Math.toRadians(-25),
-        Cesium.Math.toRadians(25)
+      const turnStrength = Cesium.Math.clamp(
+        Math.abs(headingChange) / 0.35,
+        0,
+        1
       );
+
+      const easedStrength =
+        turnStrength * turnStrength * (3 - 2 * turnStrength);
+
+      const maximumBank = Cesium.Math.toRadians(22);
+
+      bankAngle =
+        -Math.sign(headingChange) * maximumBank * easedStrength;
     }
+
 
     // Apply the original orientation correction
     const correctedRotation = Cesium.Quaternion.multiply(
