@@ -242,50 +242,95 @@ const travelPerLeg =
 /* =====================================
    📍 Movement path
 ===================================== */
+
 const position = new Cesium.SampledPositionProperty();
-let t = santaStart.clone();
 const arcSamples = 96;
+const flightHeight = 90000;
+
+// Convert every city into a 3D point.
+const cityPoints = cities.map(city =>
+  Cesium.Cartesian3.fromDegrees(city.lon, city.lat, flightHeight)
+);
+
+let t = santaStart.clone();
 
 cities.forEach((city, i) => {
   city.arrival = t.clone();
-  const p = Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 90000);
-  position.addSample(city.arrival, p);
 
-  t = Cesium.JulianDate.addSeconds(t, city.stop, new Cesium.JulianDate());
+  // Add Santa's position at the city.
+  position.addSample(city.arrival, cityPoints[i]);
+
+  t = Cesium.JulianDate.addSeconds(
+    t,
+    city.stop,
+    new Cesium.JulianDate()
+  );
+
   city.departure = t.clone();
-  position.addSample(city.departure, p);
+
+  // Add a departure sample only when there is an actual stop.
+  if (city.stop > 0) {
+    position.addSample(city.departure, cityPoints[i]);
+  }
 
   if (i < cities.length - 1) {
-    const next = cities[i + 1];
-    const geo = new Cesium.EllipsoidGeodesic(
-      Cesium.Cartographic.fromDegrees(city.lon, city.lat),
-      Cesium.Cartographic.fromDegrees(next.lon, next.lat)
-    );
+    // Use the neighbouring cities to create a smooth curve.
+    const previousPoint = cityPoints[Math.max(0, i - 1)];
+    const currentPoint = cityPoints[i];
+    const nextPoint = cityPoints[i + 1];
+    const followingPoint =
+      cityPoints[Math.min(cities.length - 1, i + 2)];
 
-    for (let j = 1; j <= arcSamples; j++) {
+    const spline = new Cesium.CatmullRomSpline({
+      times: [0, 1, 2, 3],
+      points: [
+        previousPoint,
+        currentPoint,
+        nextPoint,
+        followingPoint
+      ]
+    });
+
+    // Add samples along the curved section.
+    for (let j = 1; j < arcSamples; j++) {
       const f = j / arcSamples;
-      const c = geo.interpolateUsingFraction(f);
-      const h = 90000 + Math.sin(Math.PI * f);
 
-      const tt = Cesium.JulianDate.addSeconds(
+      // The current-to-next section is between spline times 1 and 2.
+      const curvedPoint = spline.evaluate(1 + f);
+
+      // Keep the curve above the Earth's surface.
+      const surfacePoint =
+        Cesium.Ellipsoid.WGS84.scaleToGeodeticSurface(
+          curvedPoint,
+          new Cesium.Cartesian3()
+        );
+
+      const cartographic =
+        Cesium.Cartographic.fromCartesian(surfacePoint);
+
+      const smoothPoint = Cesium.Cartesian3.fromRadians(
+        cartographic.longitude,
+        cartographic.latitude,
+        flightHeight
+      );
+
+      const sampleTime = Cesium.JulianDate.addSeconds(
         city.departure,
         travelPerLeg * f,
         new Cesium.JulianDate()
       );
 
-      position.addSample(
-        tt,
-        Cesium.Cartesian3.fromRadians(c.longitude, c.latitude, h)
-      );
+      position.addSample(sampleTime, smoothPoint);
     }
 
-    t = Cesium.JulianDate.addSeconds(t, travelPerLeg, new Cesium.JulianDate());
+    // Move the clock on to the next city's arrival time.
+    t = Cesium.JulianDate.addSeconds(
+      t,
+      travelPerLeg,
+      new Cesium.JulianDate()
+    );
   }
 });
-
-/* =====================================
-   🎅 Santa entity
-===================================== */
   
 /* =====================================
    🎅 Santa entity
@@ -294,46 +339,24 @@ cities.forEach((city, i) => {
 const velocityOrientation =
   new Cesium.VelocityOrientationProperty(position);
 
-const santa = viewer.entities.add({
-  availability: new Cesium.TimeIntervalCollection([
-    new Cesium.TimeInterval({ start: santaStart, stop: santaEnd })
-  ]),
-  position,
+orientation: new Cesium.CallbackProperty((time, result) => {
+  const rotation = velocityOrientation.getValue(time);
 
-  orientation: new Cesium.CallbackProperty((time, result) => {
-    const beforeTime = Cesium.JulianDate.addSeconds(
-      time, -120, new Cesium.JulianDate()
-    );
+  if (!rotation) {
+    return undefined;
+  }
 
-    const afterTime = Cesium.JulianDate.addSeconds(
-      time, 120, new Cesium.JulianDate()
-    );
+  const correction = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_Z,
+    Cesium.Math.toRadians(270)
+  );
 
-    const before = velocityOrientation.getValue(beforeTime);
-    const after = velocityOrientation.getValue(afterTime);
-
-    if (!before || !after) {
-      return velocityOrientation.getValue(time, result);
-    }
-
-    const smoothOrientation = Cesium.Quaternion.slerp(
-      before,
-      after,
-      0.5,
-      result || new Cesium.Quaternion()
-    );
-
-    const correction = Cesium.Quaternion.fromAxisAngle(
-      Cesium.Cartesian3.UNIT_Z,
-      Cesium.Math.toRadians(270)
-    );
-
-    return Cesium.Quaternion.multiply(
-      smoothOrientation,
-      correction,
-      result || new Cesium.Quaternion()
-    );
-  }, false),
+  return Cesium.Quaternion.multiply(
+    rotation,
+    correction,
+    result || new Cesium.Quaternion()
+  );
+}, false),
 
   model: {
     uri: "./santa_-_norad_santa_tracker.glb",
