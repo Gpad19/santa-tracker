@@ -291,11 +291,15 @@ const santa = viewer.entities.add({
     new Cesium.TimeInterval({ start: santaStart, stop: santaEnd })
   ]),
   position,
-  point: {
-    pixelSize: 12,
-    color: Cesium.Color.RED,
-    outlineColor: Cesium.Color.WHITE,
-    outlineWidth: 2
+  orientation: new Cesium.VelocityOrientationProperty(position),
+
+model: {
+  uri: "./santa-sleigh.glb",
+  scale: 100,
+  minimumPixelSize: 64,
+  maximumScale: 20000,
+  runAnimations: true
+},
   },
   path: {
     show: false
