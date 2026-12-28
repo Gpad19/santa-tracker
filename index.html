@@ -378,6 +378,105 @@ cities.forEach((city, i) => {
   }
 });
 
+  /* =====================================
+   ✈️ Pre-calculated smooth banking
+===================================== */
+
+const bankProperty = new Cesium.SampledProperty(Number);
+const rawBankSamples = [];
+
+const bankStep = 2;
+const bankLookAhead = 20;
+const totalDuration =
+  Cesium.JulianDate.secondsDifference(santaEnd, santaStart);
+
+// Calculate the turn angle every 2 seconds.
+for (
+  let seconds = bankLookAhead;
+  seconds <= totalDuration - bankLookAhead;
+  seconds += bankStep
+) {
+  const sampleTime = Cesium.JulianDate.addSeconds(
+    santaStart, seconds, new Cesium.JulianDate()
+  );
+
+  const beforeTime = Cesium.JulianDate.addSeconds(
+    sampleTime, -bankLookAhead, new Cesium.JulianDate()
+  );
+
+  const afterTime = Cesium.JulianDate.addSeconds(
+    sampleTime, bankLookAhead, new Cesium.JulianDate()
+  );
+
+  const beforePosition = position.getValue(beforeTime);
+  const middlePosition = position.getValue(sampleTime);
+  const afterPosition = position.getValue(afterTime);
+
+  let bankAngle = 0;
+
+  if (beforePosition && middlePosition && afterPosition) {
+    const before = Cesium.Cartographic.fromCartesian(beforePosition);
+    const middle = Cesium.Cartographic.fromCartesian(middlePosition);
+    const after = Cesium.Cartographic.fromCartesian(afterPosition);
+
+    const firstLeg = new Cesium.EllipsoidGeodesic(before, middle);
+    const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
+
+    const headingChange = Math.atan2(
+      Math.sin(secondLeg.startHeading - firstLeg.endHeading),
+      Math.cos(secondLeg.startHeading - firstLeg.endHeading)
+    );
+
+    const turnStrength = Cesium.Math.clamp(
+      Math.abs(headingChange) / 0.35,
+      0,
+      1
+    );
+
+    const easedStrength =
+      turnStrength * turnStrength * (3 - 2 * turnStrength);
+
+    bankAngle =
+      Math.sign(headingChange) *
+      Cesium.Math.toRadians(22) *
+      easedStrength;
+  }
+
+  rawBankSamples.push({
+    time: sampleTime,
+    angle: bankAngle
+  });
+}
+
+// Add a gentle fade at the beginning and end.
+bankProperty.addSample(santaStart, 0);
+
+// Smooth the calculated angles using nearby samples.
+for (let i = 0; i < rawBankSamples.length; i++) {
+  let weightedTotal = 0;
+  let totalWeight = 0;
+
+  for (let offset = -4; offset <= 4; offset++) {
+    const index = i + offset;
+
+    if (index >= 0 && index < rawBankSamples.length) {
+      const weight = 5 - Math.abs(offset);
+
+      weightedTotal += rawBankSamples[index].angle * weight;
+      totalWeight += weight;
+    }
+  }
+
+  const smoothedAngle = weightedTotal / totalWeight;
+
+  bankProperty.addSample(
+    rawBankSamples[i].time,
+    smoothedAngle
+  );
+}
+
+bankProperty.addSample(santaEnd, 0);
+
 
   
 
@@ -399,9 +498,7 @@ const santa = viewer.entities.add({
 
   position: position,
 
-  
-
-orientation: new Cesium.CallbackProperty((time, result) => {
+  orientation: new Cesium.CallbackProperty((time, result) => {
 
   const rotation = velocityOrientation.getValue(time);
 
@@ -414,94 +511,7 @@ orientation: new Cesium.CallbackProperty((time, result) => {
     Cesium.Math.toRadians(270)
   );
 
-  // Look 20 seconds before and after Santa
-  const beforeTime = Cesium.JulianDate.addSeconds(
-    time, -20, new Cesium.JulianDate()
-  );
-
-  const afterTime = Cesium.JulianDate.addSeconds(
-    time, 20, new Cesium.JulianDate()
-  );
-
-  const beforePosition = position.getValue(beforeTime);
-  const middlePosition = position.getValue(time);
-  const afterPosition = position.getValue(afterTime);
-
-  let bankAngle = 0;
-
-  if (beforePosition && middlePosition && afterPosition) {
-
-    const before = Cesium.Cartographic.fromCartesian(beforePosition);
-    const middle = Cesium.Cartographic.fromCartesian(middlePosition);
-    const after = Cesium.Cartographic.fromCartesian(afterPosition);
-
-    const firstLeg = new Cesium.EllipsoidGeodesic(before, middle);
-    const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
-
-    const headingChange = Math.atan2(
-      Math.sin(secondLeg.startHeading - firstLeg.startHeading),
-      Math.cos(secondLeg.startHeading - firstLeg.startHeading)
-    );
-
-    // Stronger turn detection
-    const turnStrength = Cesium.Math.clamp(
-      Math.abs(headingChange) / 0.35,
-      0,
-      1
-    );
-
-    const easedStrength =
-      turnStrength * turnStrength * (3 - 2 * turnStrength);
-
-    const maximumBank = Cesium.Math.toRadians(22);
-
-    bankAngle =
-      Math.sign(headingChange) * maximumBank * easedStrength;
-  }
-
-  // Smooth the banking angle along the route
-  // by averaging nearby route directions.
-  const smoothBeforeTime = Cesium.JulianDate.addSeconds(
-    time, -8, new Cesium.JulianDate()
-  );
-
-  const smoothAfterTime = Cesium.JulianDate.addSeconds(
-    time, 8, new Cesium.JulianDate()
-  );
-
-  const smoothBefore = position.getValue(smoothBeforeTime);
-  const smoothAfter = position.getValue(smoothAfterTime);
-
-  if (smoothBefore && smoothAfter) {
-
-    const pBefore = Cesium.Cartographic.fromCartesian(smoothBefore);
-    const pAfter = Cesium.Cartographic.fromCartesian(smoothAfter);
-
-    const smoothGeo = new Cesium.EllipsoidGeodesic(
-      pBefore,
-      pAfter
-    );
-
-    const smoothHeading = smoothGeo.startHeading;
-
-    const middleGeo = new Cesium.EllipsoidGeodesic(
-      Cesium.Cartographic.fromCartesian(middlePosition),
-      Cesium.Cartographic.fromCartesian(afterPosition)
-    );
-
-    const routeHeading = middleGeo.startHeading;
-
-    const difference = Math.atan2(
-      Math.sin(routeHeading - smoothHeading),
-      Math.cos(routeHeading - smoothHeading)
-    );
-
-    bankAngle = Cesium.Math.clamp(
-      bankAngle + difference * 0.25,
-      Cesium.Math.toRadians(-22),
-      Cesium.Math.toRadians(22)
-    );
-  }
+  const bankAngle = bankProperty.getValue(time) || 0;
 
   const correctedRotation = Cesium.Quaternion.multiply(
     rotation,
