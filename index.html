@@ -653,13 +653,6 @@ document.getElementById("zoomSanta").onclick = () => {
 /* =====================================
    🎥 Initial camera
 ===================================== */
-viewer.camera.setView({
-  destination: Cesium.Cartesian3.fromDegrees(
-    -135, 80, 3_000_000
-  ),
-  orientation: {
-    heading: Cesium.Math.toRadians(0),
-    pitch: Cesium.Math.toRadians(-90),
-    roll: 0
-  }
+viewer.camera.flyTo({
+  destination: Cesium.Cartesian3.fromDegrees(-135, 80, 3_000_000)
 });
