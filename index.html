@@ -240,69 +240,65 @@ const travelPerLeg =
   (totalSeconds - totalStopSeconds) / (cities.length - 1);
 
 
+
 /* =====================================
-   📍 Smooth curved movement path
+   📍 Controlled smooth movement path
 ===================================== */
 
 const position = new Cesium.SampledPositionProperty();
 let t = santaStart.clone();
-const arcSamples = 96;
+const arcSamples = 120;
 
 const routePoints = cities.map(city =>
   Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 90000)
 );
 
-// Catmull-Rom curve: smoothly joins the city waypoints
+// Centripetal Catmull-Rom interpolation.
+// This reduces overshooting and unwanted loops.
 function smoothRoutePoint(p0, p1, p2, p3, f) {
-  const f2 = f * f;
-  const f3 = f2 * f;
 
-  const a = 2 * f3 - 3 * f2 + 1;
-  const b = f3 - 2 * f2 + f;
-  const c = -2 * f3 + 3 * f2;
-  const d = f3 - f2;
+  const distance = (a, b) =>
+    Math.max(Cesium.Cartesian3.distance(a, b), 0.001);
 
-  const tangent1 = Cesium.Cartesian3.multiplyByScalar(
-    Cesium.Cartesian3.subtract(p2, p0, new Cesium.Cartesian3()),
-    0.5,
+  const t0 = 0;
+  const t1 = t0 + Math.sqrt(distance(p0, p1));
+  const t2 = t1 + Math.sqrt(distance(p1, p2));
+  const t3 = t2 + Math.sqrt(distance(p2, p3));
+
+  const current = t1 + f * (t2 - t1);
+
+  function interpolate(a, b, ta, tb) {
+    return Cesium.Cartesian3.lerp(
+      a,
+      b,
+      (current - ta) / (tb - ta),
+      new Cesium.Cartesian3()
+    );
+  }
+
+  const a1 = interpolate(p0, p1, t0, t1);
+  const a2 = interpolate(p1, p2, t1, t2);
+  const a3 = interpolate(p2, p3, t2, t3);
+
+  const b1 = Cesium.Cartesian3.lerp(
+    a1, a2,
+    (current - t0) / (t2 - t0),
     new Cesium.Cartesian3()
   );
 
-  const tangent2 = Cesium.Cartesian3.multiplyByScalar(
-    Cesium.Cartesian3.subtract(p3, p1, new Cesium.Cartesian3()),
-    0.5,
+  const b2 = Cesium.Cartesian3.lerp(
+    a2, a3,
+    (current - t1) / (t3 - t1),
     new Cesium.Cartesian3()
   );
 
-  const result = new Cesium.Cartesian3();
-
-  Cesium.Cartesian3.multiplyByScalar(p1, a, result);
-
-  Cesium.Cartesian3.add(
-    result,
-    Cesium.Cartesian3.multiplyByScalar(
-      tangent1, b, new Cesium.Cartesian3()
-    ),
-    result
+  const result = Cesium.Cartesian3.lerp(
+    b1, b2,
+    (current - t1) / (t2 - t1),
+    new Cesium.Cartesian3()
   );
 
-  Cesium.Cartesian3.add(
-    result,
-    Cesium.Cartesian3.multiplyByScalar(
-      p2, c, new Cesium.Cartesian3()
-    ),
-    result
-  );
-
-  Cesium.Cartesian3.add(
-    result,
-    Cesium.Cartesian3.multiplyByScalar(
-      tangent2, d, new Cesium.Cartesian3()
-    ),
-    result
-  );
-
-  // Keep the curved route above the Earth's surface
+  // Project onto Earth's surface, then restore flight altitude.
   const surfacePoint =
     Cesium.Ellipsoid.WGS84.scaleToGeodeticSurface(result);
 
@@ -317,10 +313,12 @@ function smoothRoutePoint(p0, p1, p2, p3, f) {
 }
 
 cities.forEach((city, i) => {
+
   city.arrival = t.clone();
 
   const p1 = routePoints[i];
 
+  // Exact city position at arrival.
   position.addSample(city.arrival, p1);
 
   t = Cesium.JulianDate.addSeconds(
@@ -328,16 +326,37 @@ cities.forEach((city, i) => {
   );
 
   city.departure = t.clone();
+
+  // Exact city position throughout the stop.
   position.addSample(city.departure, p1);
 
   if (i < cities.length - 1) {
-    const p0 = routePoints[Math.max(0, i - 1)];
+
     const p2 = routePoints[i + 1];
-    const p3 = routePoints[
-      Math.min(cities.length - 1, i + 2)
-    ];
+
+    // Extrapolate the endpoints to avoid duplicate spline points.
+    const p0 = i === 0
+      ? Cesium.Cartesian3.subtract(
+          Cesium.Cartesian3.multiplyByScalar(
+            p1, 2, new Cesium.Cartesian3()
+          ),
+          p2,
+          new Cesium.Cartesian3()
+        )
+      : routePoints[i - 1];
+
+    const p3 = i + 2 >= cities.length
+      ? Cesium.Cartesian3.subtract(
+          Cesium.Cartesian3.multiplyByScalar(
+            p2, 2, new Cesium.Cartesian3()
+          ),
+          p1,
+          new Cesium.Cartesian3()
+        )
+      : routePoints[i + 2];
 
     for (let j = 1; j <= arcSamples; j++) {
+
       const f = j / arcSamples;
 
       const curvedPoint = smoothRoutePoint(
@@ -358,6 +377,7 @@ cities.forEach((city, i) => {
     );
   }
 });
+
 
   
 
@@ -417,8 +437,8 @@ const santa = viewer.entities.add({
       const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
 
       const headingChange = Math.atan2(
-        Math.sin(secondLeg.startHeading - firstLeg.startHeading),
-        Math.cos(secondLeg.startHeading - firstLeg.startHeading)
+        Math.sin(secondLeg.startHeading - firstLeg.endHeading)
+        Math.cos(secondLeg.startHeading - firstLeg.endHeading)
       );
 
       const turnStrength = Cesium.Math.clamp(
