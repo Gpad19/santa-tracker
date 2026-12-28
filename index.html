@@ -95,7 +95,7 @@ viewer.scene.globe.enableLighting = false;
    ⏰ Timeline
 ===================================== */
 const santaStart = Cesium.JulianDate.fromIso8601("2027-12-24T11:00:00Z");
-const santaEnd   = Cesium.JulianDate.fromIso8601("2027-12-25T10:00:00Z");
+const santaEnd   = Cesium.JulianDate.fromIso8601("2027-12-24T17:00:00Z");
 
 /* =====================================
    🏙 Cities
@@ -437,7 +437,7 @@ const santa = viewer.entities.add({
       const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
 
       const headingChange = Math.atan2(
-        Math.sin(secondLeg.startHeading - firstLeg.endHeading)
+        Math.sin(secondLeg.startHeading - firstLeg.endHeading),
         Math.cos(secondLeg.startHeading - firstLeg.endHeading)
       );
 
