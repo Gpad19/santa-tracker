@@ -442,7 +442,13 @@ viewer.clock.onTick.addEventListener(clock => {
    🎥 Zoom button
 ===================================== */
 document.getElementById("zoomSanta").onclick = () => {
-  viewer.trackedEntity = santa;
+  if (viewer.trackedEntity === santa) {
+    viewer.trackedEntity = undefined;
+    document.getElementById("zoomSanta").innerText = "🎅 Zoom to Santa";
+  } else {
+    viewer.trackedEntity = santa;
+    document.getElementById("zoomSanta").innerText = "📍 Stop Following";
+  }
 };
 
 /* =====================================
