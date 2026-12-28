@@ -244,91 +244,43 @@ const travelPerLeg =
 ===================================== */
 
 const position = new Cesium.SampledPositionProperty();
-const arcSamples = 96;
-const flightHeight = 90000;
-
-// Convert every city into a 3D point.
-const cityPoints = cities.map(city =>
-  Cesium.Cartesian3.fromDegrees(city.lon, city.lat, flightHeight)
-);
-
 let t = santaStart.clone();
+const arcSamples = 96;
 
 cities.forEach((city, i) => {
   city.arrival = t.clone();
+  const p = Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 90000);
+  position.addSample(city.arrival, p);
 
-  // Add Santa's position at the city.
-  position.addSample(city.arrival, cityPoints[i]);
-
-  t = Cesium.JulianDate.addSeconds(
-    t,
-    city.stop,
-    new Cesium.JulianDate()
-  );
-
+  t = Cesium.JulianDate.addSeconds(t, city.stop, new Cesium.JulianDate());
   city.departure = t.clone();
-
-  // Add a departure sample only when there is an actual stop.
-  if (city.stop > 0) {
-    position.addSample(city.departure, cityPoints[i]);
-  }
+  position.addSample(city.departure, p);
 
   if (i < cities.length - 1) {
-    // Use the neighbouring cities to create a smooth curve.
-    const previousPoint = cityPoints[Math.max(0, i - 1)];
-    const currentPoint = cityPoints[i];
-    const nextPoint = cityPoints[i + 1];
-    const followingPoint =
-      cityPoints[Math.min(cities.length - 1, i + 2)];
+    const next = cities[i + 1];
+    const geo = new Cesium.EllipsoidGeodesic(
+      Cesium.Cartographic.fromDegrees(city.lon, city.lat),
+      Cesium.Cartographic.fromDegrees(next.lon, next.lat)
+    );
 
-    const spline = new Cesium.CatmullRomSpline({
-      times: [0, 1, 2, 3],
-      points: [
-        previousPoint,
-        currentPoint,
-        nextPoint,
-        followingPoint
-      ]
-    });
-
-    // Add samples along the curved section.
-    for (let j = 1; j < arcSamples; j++) {
+    for (let j = 1; j <= arcSamples; j++) {
       const f = j / arcSamples;
+      const c = geo.interpolateUsingFraction(f);
+      const h = 90000 + Math.sin(Math.PI * f);
 
-      // The current-to-next section is between spline times 1 and 2.
-      const curvedPoint = spline.evaluate(1 + f);
-
-      // Keep the curve above the Earth's surface.
-      const surfacePoint =
-        Cesium.Ellipsoid.WGS84.scaleToGeodeticSurface(
-          curvedPoint,
-          new Cesium.Cartesian3()
-        );
-
-      const cartographic =
-        Cesium.Cartographic.fromCartesian(surfacePoint);
-
-      const smoothPoint = Cesium.Cartesian3.fromRadians(
-        cartographic.longitude,
-        cartographic.latitude,
-        flightHeight
-      );
-
-      const sampleTime = Cesium.JulianDate.addSeconds(
+      const tt = Cesium.JulianDate.addSeconds(
         city.departure,
         travelPerLeg * f,
         new Cesium.JulianDate()
       );
 
-      position.addSample(sampleTime, smoothPoint);
+      position.addSample(
+        tt,
+        Cesium.Cartesian3.fromRadians(c.longitude, c.latitude, h)
+      );
     }
 
-    // Move the clock on to the next city's arrival time.
-    t = Cesium.JulianDate.addSeconds(
-      t,
-      travelPerLeg,
-      new Cesium.JulianDate()
-    );
+    t = Cesium.JulianDate.addSeconds(t, travelPerLeg, new Cesium.JulianDate());
   }
 });
   
