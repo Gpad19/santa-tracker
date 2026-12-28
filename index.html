@@ -498,7 +498,9 @@ const santa = viewer.entities.add({
 
   position: position,
 
- orientation: new Cesium.CallbackProperty((time, result) => {
+
+  
+orientation: new Cesium.CallbackProperty((time, result) => {
 
   const rotation = velocityOrientation.getValue(time);
 
@@ -511,48 +513,8 @@ const santa = viewer.entities.add({
     Cesium.Math.toRadians(270)
   );
 
-  const beforeTime = Cesium.JulianDate.addSeconds(
-    time, -20, new Cesium.JulianDate()
-  );
-
-  const afterTime = Cesium.JulianDate.addSeconds(
-    time, 20, new Cesium.JulianDate()
-  );
-
-  const beforePosition = position.getValue(beforeTime);
-  const middlePosition = position.getValue(time);
-  const afterPosition = position.getValue(afterTime);
-
-  let bankAngle = 0;
-
-  if (beforePosition && middlePosition && afterPosition) {
-
-    const before = Cesium.Cartographic.fromCartesian(beforePosition);
-    const middle = Cesium.Cartographic.fromCartesian(middlePosition);
-    const after = Cesium.Cartographic.fromCartesian(afterPosition);
-
-    const firstLeg = new Cesium.EllipsoidGeodesic(before, middle);
-    const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
-
-    const headingChange = Math.atan2(
-      Math.sin(secondLeg.startHeading - firstLeg.endHeading),
-      Math.cos(secondLeg.startHeading - firstLeg.endHeading)
-    );
-
-    const turnStrength = Cesium.Math.clamp(
-      Math.abs(headingChange) / 0.35,
-      0,
-      1
-    );
-
-    const easedStrength =
-      turnStrength * turnStrength * (3 - 2 * turnStrength);
-
-    bankAngle =
-      Math.sign(headingChange) *
-      Cesium.Math.toRadians(22) *
-      easedStrength;
-  }
+  // Read the pre-calculated banking angle.
+  const bankAngle = bankProperty.getValue(time) || 0;
 
   const correctedRotation = Cesium.Quaternion.multiply(
     rotation,
@@ -571,7 +533,7 @@ const santa = viewer.entities.add({
     result || new Cesium.Quaternion()
   );
 
-}, false), 
+}, false),
 
 
   model: {
