@@ -357,7 +357,7 @@ const santa = viewer.entities.add({
       const maximumBank = Cesium.Math.toRadians(22);
 
       bankAngle =
-        -Math.sign(headingChange) * maximumBank * easedStrength;
+        Math.sign(headingChange) * maximumBank * easedStrength;
     }
 
 
