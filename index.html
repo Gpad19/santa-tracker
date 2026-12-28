@@ -284,6 +284,7 @@ cities.forEach((city, i) => {
   }
 });
   
+
 /* =====================================
    🎅 Santa entity
 ===================================== */
@@ -291,24 +292,34 @@ cities.forEach((city, i) => {
 const velocityOrientation =
   new Cesium.VelocityOrientationProperty(position);
 
-orientation: new Cesium.CallbackProperty((time, result) => {
-  const rotation = velocityOrientation.getValue(time);
+const santa = viewer.entities.add({
+  availability: new Cesium.TimeIntervalCollection([
+    new Cesium.TimeInterval({
+      start: santaStart,
+      stop: santaEnd
+    })
+  ]),
 
-  if (!rotation) {
-    return undefined;
-  }
+  position: position,
 
-  const correction = Cesium.Quaternion.fromAxisAngle(
-    Cesium.Cartesian3.UNIT_Z,
-    Cesium.Math.toRadians(270)
-  );
+  orientation: new Cesium.CallbackProperty((time, result) => {
+    const rotation = velocityOrientation.getValue(time);
 
-  return Cesium.Quaternion.multiply(
-    rotation,
-    correction,
-    result || new Cesium.Quaternion()
-  );
-}, false),
+    if (!rotation) {
+      return undefined;
+    }
+
+    const correction = Cesium.Quaternion.fromAxisAngle(
+      Cesium.Cartesian3.UNIT_Z,
+      Cesium.Math.toRadians(270)
+    );
+
+    return Cesium.Quaternion.multiply(
+      rotation,
+      correction,
+      result || new Cesium.Quaternion()
+    );
+  }, false),
 
   model: {
     uri: "./santa_-_norad_santa_tracker.glb",
@@ -324,6 +335,7 @@ orientation: new Cesium.CallbackProperty((time, result) => {
 });
 
 viewer.trackedEntity = santa;
+
 
 /* =====================================
    📌 Visited markers
