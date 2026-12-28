@@ -555,12 +555,15 @@ orientation: new Cesium.CallbackProperty((time, result) => {
   }
 });
 
-viewer.trackedEntity = santa;
-viewer.trackedEntityView = new Cesium.HeadingPitchRange(
+// Position the camera behind and above Santa.
+santa.viewFrom = new Cesium.Cartesian3(
   0,
-  Cesium.Math.toRadians(-90),
-  3000000
+  -1800,
+  600
 );
+
+// Start following Santa.
+viewer.trackedEntity = santa;
 
 
 /* =====================================
