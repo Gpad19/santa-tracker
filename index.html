@@ -555,7 +555,8 @@ orientation: new Cesium.CallbackProperty((time, result) => {
   }
 });
 
-  viewer.trackedEntity = santa;
+viewer.trackedEntity = santa;
+
 
 
 /* =====================================
@@ -658,3 +659,7 @@ document.getElementById("zoomSanta").onclick = () => {
 viewer.camera.flyTo({
   destination: Cesium.Cartesian3.fromDegrees(-135, 80, 3_000_000)
 });
+</script>
+
+</body>
+</html>
