@@ -239,34 +239,110 @@ const totalStopSeconds =
 const travelPerLeg =
   (totalSeconds - totalStopSeconds) / (cities.length - 1);
 
+
 /* =====================================
-   📍 Movement path
+   📍 Smooth curved movement path
 ===================================== */
 
 const position = new Cesium.SampledPositionProperty();
 let t = santaStart.clone();
 const arcSamples = 96;
 
+const routePoints = cities.map(city =>
+  Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 90000)
+);
+
+// Catmull-Rom curve: smoothly joins the city waypoints
+function smoothRoutePoint(p0, p1, p2, p3, f) {
+  const f2 = f * f;
+  const f3 = f2 * f;
+
+  const a = 2 * f3 - 3 * f2 + 1;
+  const b = f3 - 2 * f2 + f;
+  const c = -2 * f3 + 3 * f2;
+  const d = f3 - f2;
+
+  const tangent1 = Cesium.Cartesian3.multiplyByScalar(
+    Cesium.Cartesian3.subtract(p2, p0, new Cesium.Cartesian3()),
+    0.5,
+    new Cesium.Cartesian3()
+  );
+
+  const tangent2 = Cesium.Cartesian3.multiplyByScalar(
+    Cesium.Cartesian3.subtract(p3, p1, new Cesium.Cartesian3()),
+    0.5,
+    new Cesium.Cartesian3()
+  );
+
+  const result = new Cesium.Cartesian3();
+
+  Cesium.Cartesian3.multiplyByScalar(p1, a, result);
+
+  Cesium.Cartesian3.add(
+    result,
+    Cesium.Cartesian3.multiplyByScalar(
+      tangent1, b, new Cesium.Cartesian3()
+    ),
+    result
+  );
+
+  Cesium.Cartesian3.add(
+    result,
+    Cesium.Cartesian3.multiplyByScalar(
+      p2, c, new Cesium.Cartesian3()
+    ),
+    result
+  );
+
+  Cesium.Cartesian3.add(
+    result,
+    Cesium.Cartesian3.multiplyByScalar(
+      tangent2, d, new Cesium.Cartesian3()
+    ),
+    result
+  );
+
+  // Keep the curved route above the Earth's surface
+  const surfacePoint =
+    Cesium.Ellipsoid.WGS84.scaleToGeodeticSurface(result);
+
+  const cartographic =
+    Cesium.Cartographic.fromCartesian(surfacePoint);
+
+  return Cesium.Cartesian3.fromRadians(
+    cartographic.longitude,
+    cartographic.latitude,
+    90000
+  );
+}
+
 cities.forEach((city, i) => {
   city.arrival = t.clone();
-  const p = Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 90000);
-  position.addSample(city.arrival, p);
 
-  t = Cesium.JulianDate.addSeconds(t, city.stop, new Cesium.JulianDate());
+  const p1 = routePoints[i];
+
+  position.addSample(city.arrival, p1);
+
+  t = Cesium.JulianDate.addSeconds(
+    t, city.stop, new Cesium.JulianDate()
+  );
+
   city.departure = t.clone();
-  position.addSample(city.departure, p);
+  position.addSample(city.departure, p1);
 
   if (i < cities.length - 1) {
-    const next = cities[i + 1];
-    const geo = new Cesium.EllipsoidGeodesic(
-      Cesium.Cartographic.fromDegrees(city.lon, city.lat),
-      Cesium.Cartographic.fromDegrees(next.lon, next.lat)
-    );
+    const p0 = routePoints[Math.max(0, i - 1)];
+    const p2 = routePoints[i + 1];
+    const p3 = routePoints[
+      Math.min(cities.length - 1, i + 2)
+    ];
 
     for (let j = 1; j <= arcSamples; j++) {
       const f = j / arcSamples;
-      const c = geo.interpolateUsingFraction(f);
-      const h = 90000 + Math.sin(Math.PI * f);
+
+      const curvedPoint = smoothRoutePoint(
+        p0, p1, p2, p3, f
+      );
 
       const tt = Cesium.JulianDate.addSeconds(
         city.departure,
@@ -274,15 +350,15 @@ cities.forEach((city, i) => {
         new Cesium.JulianDate()
       );
 
-      position.addSample(
-        tt,
-        Cesium.Cartesian3.fromRadians(c.longitude, c.latitude, h)
-      );
+      position.addSample(tt, curvedPoint);
     }
 
-    t = Cesium.JulianDate.addSeconds(t, travelPerLeg, new Cesium.JulianDate());
+    t = Cesium.JulianDate.addSeconds(
+      t, travelPerLeg, new Cesium.JulianDate()
+    );
   }
 });
+
   
 
 /* =====================================
