@@ -400,6 +400,7 @@ const santa = viewer.entities.add({
   position: position,
 
   
+
 orientation: new Cesium.CallbackProperty((time, result) => {
 
   const rotation = velocityOrientation.getValue(time);
@@ -413,7 +414,7 @@ orientation: new Cesium.CallbackProperty((time, result) => {
     Cesium.Math.toRadians(270)
   );
 
-  // Look 20 seconds either side of Santa
+  // Look 20 seconds before and after Santa
   const beforeTime = Cesium.JulianDate.addSeconds(
     time, -20, new Cesium.JulianDate()
   );
@@ -430,62 +431,21 @@ orientation: new Cesium.CallbackProperty((time, result) => {
 
   if (beforePosition && middlePosition && afterPosition) {
 
-    // Create a local east-north-up reference frame
-    const enu = Cesium.Transforms.eastNorthUpToFixedFrame(
-      middlePosition
-    );
+    const before = Cesium.Cartographic.fromCartesian(beforePosition);
+    const middle = Cesium.Cartographic.fromCartesian(middlePosition);
+    const after = Cesium.Cartographic.fromCartesian(afterPosition);
 
-    const inverseEnu = Cesium.Matrix4.inverseTransformation(
-      enu,
-      new Cesium.Matrix4()
-    );
+    const firstLeg = new Cesium.EllipsoidGeodesic(before, middle);
+    const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
 
-    // Calculate the incoming and outgoing directions
-    const incoming = Cesium.Cartesian3.subtract(
-      middlePosition,
-      beforePosition,
-      new Cesium.Cartesian3()
-    );
-
-    const outgoing = Cesium.Cartesian3.subtract(
-      afterPosition,
-      middlePosition,
-      new Cesium.Cartesian3()
-    );
-
-    // Convert both directions into local coordinates
-    const localIncoming = Cesium.Matrix4.multiplyByPointAsVector(
-      inverseEnu,
-      incoming,
-      new Cesium.Cartesian3()
-    );
-
-    const localOutgoing = Cesium.Matrix4.multiplyByPointAsVector(
-      inverseEnu,
-      outgoing,
-      new Cesium.Cartesian3()
-    );
-
-    // Calculate their headings
-    const headingBefore = Math.atan2(
-      localIncoming.x,
-      localIncoming.y
-    );
-
-    const headingAfter = Math.atan2(
-      localOutgoing.x,
-      localOutgoing.y
-    );
-
-    // Calculate the shortest heading change
     const headingChange = Math.atan2(
-      Math.sin(headingAfter - headingBefore),
-      Math.cos(headingAfter - headingBefore)
+      Math.sin(secondLeg.startHeading - firstLeg.startHeading),
+      Math.cos(secondLeg.startHeading - firstLeg.startHeading)
     );
 
-    // Smoothly control the banking strength
+    // Stronger turn detection
     const turnStrength = Cesium.Math.clamp(
-      Math.abs(headingChange) / 0.5,
+      Math.abs(headingChange) / 0.35,
       0,
       1
     );
@@ -499,14 +459,56 @@ orientation: new Cesium.CallbackProperty((time, result) => {
       Math.sign(headingChange) * maximumBank * easedStrength;
   }
 
-  // Apply original model direction correction
+  // Smooth the banking angle along the route
+  // by averaging nearby route directions.
+  const smoothBeforeTime = Cesium.JulianDate.addSeconds(
+    time, -8, new Cesium.JulianDate()
+  );
+
+  const smoothAfterTime = Cesium.JulianDate.addSeconds(
+    time, 8, new Cesium.JulianDate()
+  );
+
+  const smoothBefore = position.getValue(smoothBeforeTime);
+  const smoothAfter = position.getValue(smoothAfterTime);
+
+  if (smoothBefore && smoothAfter) {
+
+    const pBefore = Cesium.Cartographic.fromCartesian(smoothBefore);
+    const pAfter = Cesium.Cartographic.fromCartesian(smoothAfter);
+
+    const smoothGeo = new Cesium.EllipsoidGeodesic(
+      pBefore,
+      pAfter
+    );
+
+    const smoothHeading = smoothGeo.startHeading;
+
+    const middleGeo = new Cesium.EllipsoidGeodesic(
+      Cesium.Cartographic.fromCartesian(middlePosition),
+      Cesium.Cartographic.fromCartesian(afterPosition)
+    );
+
+    const routeHeading = middleGeo.startHeading;
+
+    const difference = Math.atan2(
+      Math.sin(routeHeading - smoothHeading),
+      Math.cos(routeHeading - smoothHeading)
+    );
+
+    bankAngle = Cesium.Math.clamp(
+      bankAngle + difference * 0.25,
+      Cesium.Math.toRadians(-22),
+      Cesium.Math.toRadians(22)
+    );
+  }
+
   const correctedRotation = Cesium.Quaternion.multiply(
     rotation,
     correction,
     new Cesium.Quaternion()
   );
 
-  // Apply banking
   const bank = Cesium.Quaternion.fromAxisAngle(
     Cesium.Cartesian3.UNIT_Y,
     bankAngle
