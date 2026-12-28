@@ -556,7 +556,11 @@ orientation: new Cesium.CallbackProperty((time, result) => {
 });
 
 viewer.trackedEntity = santa;
-
+viewer.trackedEntityView = new Cesium.HeadingPitchRange(
+  0,
+  Cesium.Math.toRadians(-90),
+  3000000
+);
 
 
 /* =====================================
