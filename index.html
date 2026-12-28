@@ -286,6 +286,9 @@ cities.forEach((city, i) => {
 /* =====================================
    🎅 Santa entity
 ===================================== */
+  const velocityOrientation =
+  new Cesium.VelocityOrientationProperty(position);
+  
 const santa = viewer.entities.add({
   availability: new Cesium.TimeIntervalCollection([
     new Cesium.TimeInterval({ start: santaStart, stop: santaEnd })
