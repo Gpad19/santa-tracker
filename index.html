@@ -286,43 +286,66 @@ cities.forEach((city, i) => {
 /* =====================================
    🎅 Santa entity
 ===================================== */
-  const velocityOrientation =
-  new Cesium.VelocityOrientationProperty(position);
   
+const velocityOrientation =
+  new Cesium.VelocityOrientationProperty(position);
+
 const santa = viewer.entities.add({
   availability: new Cesium.TimeIntervalCollection([
     new Cesium.TimeInterval({ start: santaStart, stop: santaEnd })
   ]),
   position,
+
   orientation: new Cesium.CallbackProperty((time, result) => {
-  const base = velocityOrientation.getValue(time);
+    const beforeTime = Cesium.JulianDate.addSeconds(
+      time, -30, new Cesium.JulianDate()
+    );
 
-  if (!base) return undefined;
+    const afterTime = Cesium.JulianDate.addSeconds(
+      time, 30, new Cesium.JulianDate()
+    );
 
-  const correction = Cesium.Quaternion.fromAxisAngle(
-    Cesium.Cartesian3.UNIT_Z,
-    Cesium.Math.toRadians(270)
-  );
+    const before = velocityOrientation.getValue(beforeTime);
+    const after = velocityOrientation.getValue(afterTime);
 
-  return Cesium.Quaternion.multiply(
-    base,
-    correction,
-    result || new Cesium.Quaternion()
-  );
-}, false),
+    if (!before || !after) {
+      return velocityOrientation.getValue(time);
+    }
 
-model: {
-  uri: "./santa_-_norad_santa_tracker.glb",
-  scale: 100,
-  minimumPixelSize: 64,
-  maximumScale: 20000,
-  runAnimations: true
+    // Blend the direction before and after to soften turns
+    const smoothOrientation = Cesium.Quaternion.slerp(
+      before,
+      after,
+      0.5,
+      result || new Cesium.Quaternion()
+    );
 
+    // Keep the sleigh facing the correct direction
+    const correction = Cesium.Quaternion.fromAxisAngle(
+      Cesium.Cartesian3.UNIT_Z,
+      Cesium.Math.toRadians(270)
+    );
+
+    return Cesium.Quaternion.multiply(
+      smoothOrientation,
+      correction,
+      result || new Cesium.Quaternion()
+    );
+  }, false),
+
+  model: {
+    uri: "./santa_-_norad_santa_tracker.glb",
+    scale: 100,
+    minimumPixelSize: 64,
+    maximumScale: 20000,
+    runAnimations: true
   },
+
   path: {
     show: false
   }
 });
+
 
 viewer.trackedEntity = santa;
 
