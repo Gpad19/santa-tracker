@@ -291,7 +291,22 @@ const santa = viewer.entities.add({
     new Cesium.TimeInterval({ start: santaStart, stop: santaEnd })
   ]),
   position,
-  orientation: new Cesium.VelocityOrientationProperty(position),
+  orientation: new Cesium.CallbackProperty((time, result) => {
+  const base = velocityOrientation.getValue(time);
+
+  if (!base) return undefined;
+
+  const correction = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_Z,
+    Cesium.Math.toRadians(90)
+  );
+
+  return Cesium.Quaternion.multiply(
+    base,
+    correction,
+    result || new Cesium.Quaternion()
+  );
+}, false),
 
 model: {
   uri: "./santa_-_norad_santa_tracker.glb",
