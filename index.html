@@ -1057,16 +1057,41 @@ viewer.clock.stopTime = santaEnd.clone();
 viewer.clock.clockRange = Cesium.ClockRange.CLAMPED;
 viewer.clock.clockStep = Cesium.ClockStep.SYSTEM_CLOCK;
 
+
+const totalGiftsDelivered = 8283851939;
+
+const totalJourneySeconds =
+  Cesium.JulianDate.secondsDifference(santaEnd, santaStart);
+
 viewer.clock.onTick.addEventListener(clock => {
   const now = clock.currentTime;
 
+  const elapsedSeconds = Cesium.Math.clamp(
+    Cesium.JulianDate.secondsDifference(now, santaStart),
+    0,
+    totalJourneySeconds
+  );
+
+  const giftsDelivered = Math.floor(
+    (elapsedSeconds / totalJourneySeconds) * totalGiftsDelivered
+  );
+
+  const giftsText = giftsDelivered.toLocaleString("en-US");
+
   if (Cesium.JulianDate.lessThan(now, santaStart)) {
-    info.innerHTML = "🎅 Preparing for departure…";
+    info.innerHTML = `
+      🎅 Preparing for departure…<br><br>
+      🎁 Gifts Delivered: <strong>0</strong>
+    `;
     return;
   }
 
-  if (Cesium.JulianDate.greaterThan(now, santaEnd)) {
-    info.innerHTML = "🎄 Santa has completed deliveries!";
+  if (!Cesium.JulianDate.lessThan(now, santaEnd)) {
+    info.innerHTML = `
+      🎄 Santa has completed deliveries!<br><br>
+      🎁 Gifts Delivered:
+      <strong>${totalGiftsDelivered.toLocaleString("en-US")}</strong>
+    `;
     return;
   }
 
@@ -1077,6 +1102,7 @@ viewer.clock.onTick.addEventListener(clock => {
     ) {
       const currentCity = cities[i];
       const next = cities[i + 1];
+
       const seconds =
         Cesium.JulianDate.secondsDifference(next.arrival, now);
 
@@ -1084,27 +1110,34 @@ viewer.clock.onTick.addEventListener(clock => {
         🎅 Last Seen<br>
         <strong>${currentCity.name}</strong><br><br>
         🎯 Heading For: <strong>${next.name}</strong><br>
-        ⏳ Arrival in: <strong>${formatCountdown(seconds)}</strong>
+        ⏳ Arrival in: <strong>${formatCountdown(seconds)}</strong><br><br>
+        🎁 Gifts Delivered:<br>
+        <strong>${giftsText}</strong>
       `;
 
       // Add visited marker if not already added
-if (!visitedMarkers[i]) {
-  visitedMarkers[i] = viewer.entities.add({
-    name: currentCity.name,
-    position: Cesium.Cartesian3.fromDegrees(currentCity.lon, currentCity.lat, 0),
-    point: {
-      pixelSize: 12,
-      color: Cesium.Color.GREEN,
-      outlineColor: Cesium.Color.WHITE,
-      outlineWidth: 2
-    }
-  });
-}
+      if (!visitedMarkers[i]) {
+        visitedMarkers[i] = viewer.entities.add({
+          name: currentCity.name,
+          position: Cesium.Cartesian3.fromDegrees(
+            currentCity.lon,
+            currentCity.lat,
+            0
+          ),
+          point: {
+            pixelSize: 12,
+            color: Cesium.Color.GREEN,
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2
+          }
+        });
+      }
 
       break;
     }
   }
 });
+
 
 /* =====================================
    🎥 Zoom button
