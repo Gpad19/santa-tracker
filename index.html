@@ -259,7 +259,7 @@ const cities = [
 { name: "Verte Rocks, Glorioso Islands", lon: 47.3000, lat: -11.5500, stop: 0 },
 { name: "Saint-Denis, Reunion", lon: 55.4481, lat: -20.8821, stop: 0 },
 { name: "Port Louis, Mauritius", lon: 57.5012, lat: -20.1609, stop: 0 },
-{ name: "Port-aux-Francais, Kerguelen Islands", lon: 70.2167, lat: -49.3500, stop: 0 },
+{ name: "Port-aux-Francais", lon: 70.2167, lat: -49.3500, stop: 0 },
 { name: "Antananarivo, Madagascar", lon: 47.5079, lat: -18.8792, stop: 0 },
 { name: "Moroni, Union of the Comoros", lon: 43.2551, lat: -11.7172, stop: 0 },
 { name: "Zanzibar, Tanzania", lon: 39.2083, lat: -6.1659, stop: 0 },
@@ -297,7 +297,7 @@ const cities = [
 { name: "Tel Aviv, Israel", lon: 34.7818, lat: 32.0853, stop: 0 },
 { name: "Nicosia, Cyprus", lon: 33.3823, lat: 35.1856, stop: 0 },
 { name: "Zahle, Lebanon", lon: 35.9020, lat: 33.8463, stop: 0 },
-{ name: "Bethlehem, Palestine", lon: 35.2034, lat: 31.7054, stop: 0 },
+{ name: "Bethlehem", lon: 35.2034, lat: 31.7054, stop: 0 },
 { name: "Cairo, Egypt", lon: 31.2357, lat: 30.0444, stop: 0 },
 { name: "Alexandria, Egypt", lon: 29.9187, lat: 31.2001, stop: 0 },
 { name: "Luxor, Egypt", lon: 32.6396, lat: 25.6872, stop: 0 },
@@ -1010,34 +1010,25 @@ viewer.clock.onTick.addEventListener(clock => {
         Cesium.JulianDate.secondsDifference(next.arrival, now);
 
       info.innerHTML = `
-        🎅 Santa is in<br>
+        🎅 Last Seen<br>
         <strong>${currentCity.name}</strong><br><br>
-        🎯 Next stop: <strong>${next.name}</strong><br>
+        🎯 Heading For: <strong>${next.name}</strong><br>
         ⏳ Arrival in: <strong>${formatCountdown(seconds)}</strong>
       `;
 
       // Add visited marker if not already added
-      if (!visitedMarkers[i]) {
-        visitedMarkers[i] = viewer.entities.add({
-          name: currentCity.name,
-          position: Cesium.Cartesian3.fromDegrees(currentCity.lon, currentCity.lat, 0),
-          point: {
-            pixelSize: 12,
-            color: Cesium.Color.GREEN,
-            outlineColor: Cesium.Color.WHITE,
-            outlineWidth: 2
-          },
-          label: {
-            text: currentCity.name,
-            font: "14px sans-serif",
-            fillColor: Cesium.Color.WHITE,
-            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-            outlineWidth: 2,
-            verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-            pixelOffset: new Cesium.Cartesian2(0, -15)
-          }
-        });
-      }
+if (!visitedMarkers[i]) {
+  visitedMarkers[i] = viewer.entities.add({
+    name: currentCity.name,
+    position: Cesium.Cartesian3.fromDegrees(currentCity.lon, currentCity.lat, 0),
+    point: {
+      pixelSize: 12,
+      color: Cesium.Color.GREEN,
+      outlineColor: Cesium.Color.WHITE,
+      outlineWidth: 2
+    }
+  });
+}
 
       break;
     }
