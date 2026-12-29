@@ -451,7 +451,7 @@ let t = santaStart.clone();
 const arcSamples = 120;
 
 const routePoints = cities.map(city =>
-  Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 20000)
+  Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 50000)
 );
 
 // Centripetal Catmull-Rom interpolation.
@@ -509,7 +509,7 @@ function smoothRoutePoint(p0, p1, p2, p3, f) {
   return Cesium.Cartesian3.fromRadians(
     cartographic.longitude,
     cartographic.latitude,
-    20000
+    50000
   );
 }
 
