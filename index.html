@@ -970,7 +970,7 @@ orientation: new Cesium.CallbackProperty((time, result) => {
   );
 
   const rockingAngle =
-    Cesium.Math.toRadians(3) *
+    Cesium.Math.toRadians(1.5) *
     Math.sin((elapsed / 5.0) * Math.PI * 2);
 
   const rocking = Cesium.Quaternion.fromAxisAngle(
