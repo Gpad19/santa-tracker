@@ -935,6 +935,7 @@ const santa = viewer.entities.add({
 
 
   
+
 orientation: new Cesium.CallbackProperty((time, result) => {
 
   const rotation = velocityOrientation.getValue(time);
@@ -962,13 +963,36 @@ orientation: new Cesium.CallbackProperty((time, result) => {
     bankAngle
   );
 
-  return Cesium.Quaternion.multiply(
+  // Gentle nose-up and nose-down rocking.
+  const elapsed = Cesium.JulianDate.secondsDifference(
+    time,
+    santaStart
+  );
+
+  const rockingAngle =
+    Cesium.Math.toRadians(3) *
+    Math.sin((elapsed / 3.5) * Math.PI * 2);
+
+  const rocking = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_X,
+    rockingAngle
+  );
+
+  // Combine normal orientation, banking and rocking.
+  const bankedRotation = Cesium.Quaternion.multiply(
     correctedRotation,
     bank,
+    new Cesium.Quaternion()
+  );
+
+  return Cesium.Quaternion.multiply(
+    bankedRotation,
+    rocking,
     result || new Cesium.Quaternion()
   );
 
 }, false),
+
 
 
   model: {
