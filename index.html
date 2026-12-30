@@ -81,15 +81,15 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
 });
 
 // Disable atmospheric glow completely
-viewer.scene.skyAtmosphere.show = false;
-viewer.scene.globe.showGroundAtmosphere = false;
+viewer.scene.skyAtmosphere.show = true;
+viewer.scene.globe.showGroundAtmosphere = true;
 
 // Disable HDR / bloom glow
-viewer.scene.highDynamicRange = false;
-viewer.scene.postProcessStages.bloom.enabled = false;
+viewer.scene.highDynamicRange = true;
+viewer.scene.postProcessStages.bloom.enabled = true;
 
 // Keep Earth bright without glow
-viewer.scene.globe.enableLighting = false;
+viewer.scene.globe.enableLighting = true;
 
 /* =====================================
    ⏰ Timeline
