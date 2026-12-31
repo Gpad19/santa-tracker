@@ -1080,6 +1080,7 @@ function zoomCameraToSanta(time) {
 
 // Follow Santa while preserving the user's camera
 // position and viewing angle within the moving frame.
+let cameraHasStartedFollowing = false;
 function followSantaCamera(scene, time) {
 
   const cameraTransform = getSantaCameraTransform(time);
@@ -1088,10 +1089,21 @@ function followSantaCamera(scene, time) {
     return;
   }
 
-  viewer.camera.lookAtTransform(cameraTransform);
-}
+  // Preserve the camera's current position relative
+  // to Santa, including any user orbit or zoom.
+  const currentOffset = cameraHasStartedFollowing
+    ? Cesium.Cartesian3.clone(viewer.camera.position)
+    : Cesium.Cartesian3.clone(cameraOffset);
 
-let followingSanta = true;
+  // Move the camera reference frame with Santa,
+  // keeping the current viewing distance and orbit.
+  viewer.camera.lookAtTransform(
+    cameraTransform,
+    currentOffset
+  );
+
+  cameraHasStartedFollowing = true;
+}
 
 zoomCameraToSanta(viewer.clock.currentTime);
 
@@ -1230,7 +1242,7 @@ document.getElementById("zoomSanta").onclick = () => {
       "🎅 Zoom to Santa";
 
   } else {
-
+cameraHasStartedFollowing = false;
     zoomCameraToSanta(viewer.clock.currentTime);
 
     viewer.scene.preUpdate.addEventListener(
