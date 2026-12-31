@@ -1025,12 +1025,17 @@ orientation: new Cesium.CallbackProperty((time, result) => {
 });
 
 /* =====================================
-   🎥 Camera follows Santa
+   🎥 Camera follows Santa without turning
 ===================================== */
 
-// Keep the camera attached to Santa, while allowing
-// the viewer to orbit around the sleigh.
-viewer.trackedEntity = santa;
+// Invisible camera target: follows Santa's position,
+// but does not copy the sleigh's banking or direction.
+const cameraAnchor = viewer.entities.add({
+  position: position
+});
+
+// Start by following Santa.
+viewer.trackedEntity = cameraAnchor;
 
 let cameraLocked = false;
 
@@ -1039,7 +1044,9 @@ const cameraController =
 
 cameraController.enableRotate = true;
 
-// Start with the camera unlocked.
+document.getElementById("zoomSanta").innerText =
+  "📍 Stop Following";
+
 document.getElementById("lockCamera").innerText =
   "🔓 Lock Camera";
 
@@ -1150,38 +1157,31 @@ viewer.clock.onTick.addEventListener(clock => {
 
 
 /* =====================================
-   🎥 Zoom button
+   🎥 Zoom / Follow Santa button
 ===================================== */
 
 document.getElementById("zoomSanta").onclick = () => {
 
-  if (followingSanta) {
+  if (viewer.trackedEntity === cameraAnchor) {
 
-    viewer.scene.preUpdate.removeEventListener(
-      followSantaCamera
-    );
-
-    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
-
-    followingSanta = false;
+    // Stop following Santa.
+    viewer.trackedEntity = undefined;
 
     document.getElementById("zoomSanta").innerText =
       "🎅 Zoom to Santa";
 
   } else {
 
-    followingSanta = true;
-
-    viewer.scene.preUpdate.addEventListener(
-      followSantaCamera
-    );
+    // Resume following Santa.
+    viewer.trackedEntity = cameraAnchor;
 
     document.getElementById("zoomSanta").innerText =
       "📍 Stop Following";
   }
 };
 
-  /* =====================================
+
+/* =====================================
    🔒 Lock Camera button
 ===================================== */
 
@@ -1189,11 +1189,12 @@ document.getElementById("lockCamera").onclick = () => {
 
   cameraLocked = !cameraLocked;
 
-  viewer.scene.screenSpaceCameraController.enableRotate =
-    !cameraLocked;
+  cameraController.enableRotate = !cameraLocked;
 
   document.getElementById("lockCamera").innerText =
-    cameraLocked ? "🔒 Unlock Camera" : "🔓 Lock Camera";
+    cameraLocked
+      ? "🔒 Unlock Camera"
+      : "🔓 Lock Camera";
 };
 
 /* =====================================
