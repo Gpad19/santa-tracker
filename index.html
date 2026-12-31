@@ -1025,27 +1025,50 @@ orientation: new Cesium.CallbackProperty((time, result) => {
 });
 
 /* =====================================
-   🎥 Camera follows Santa without turning
+   🎥 Camera follows Santa
 ===================================== */
 
-// Invisible camera target: follows Santa's position,
-// but does not copy the sleigh's banking or direction.
-const cameraAnchor = viewer.entities.add({
-  position: position
-});
-
-// Start by following Santa.
-viewer.trackedEntity = cameraAnchor;
-
 let cameraLocked = false;
+let followingSanta = true;
+let lastSantaPosition = undefined;
 
 const cameraController =
   viewer.scene.screenSpaceCameraController;
 
-cameraController.enableRotate = true;
+// Do not use Cesium's trackedEntity camera.
+// It turns the camera whenever Santa turns.
+viewer.trackedEntity = undefined;
 
-document.getElementById("zoomSanta").innerText =
-  "📍 Stop Following";
+function followSantaCamera(scene, time) {
+  const position = santa.position.getValue(time);
+
+  if (!position) return;
+
+  if (!lastSantaPosition) {
+    lastSantaPosition = Cesium.Cartesian3.clone(position);
+    return;
+  }
+
+  const movement = Cesium.Cartesian3.subtract(
+    position,
+    lastSantaPosition,
+    new Cesium.Cartesian3()
+  );
+
+  viewer.camera.move(
+    Cesium.Cartesian3.normalize(
+      movement,
+      new Cesium.Cartesian3()
+    ),
+    Cesium.Cartesian3.magnitude(movement)
+  );
+
+  Cesium.Cartesian3.clone(position, lastSantaPosition);
+}
+
+viewer.scene.preUpdate.addEventListener(followSantaCamera);
+
+cameraController.enableRotate = true;
 
 document.getElementById("lockCamera").innerText =
   "🔓 Lock Camera";
@@ -1157,32 +1180,30 @@ viewer.clock.onTick.addEventListener(clock => {
 
 
 /* =====================================
-   🎥 Zoom / Follow Santa button
+   🎥 Zoom button
 ===================================== */
 
 document.getElementById("zoomSanta").onclick = () => {
 
-  if (viewer.trackedEntity) {
+  if (followingSanta) {
 
-    // Stop following Santa.
-    viewer.trackedEntity = undefined;
+    viewer.scene.preUpdate.removeEventListener(
+      followSantaCamera
+    );
+
+    followingSanta = false;
+    lastSantaPosition = undefined;
 
     document.getElementById("zoomSanta").innerText =
       "🎅 Zoom to Santa";
 
   } else {
 
-    // Follow Santa's position.
-    viewer.trackedEntity = cameraAnchor;
+    followingSanta = true;
+    lastSantaPosition = undefined;
 
-    // Set a comfortable viewing distance.
-    viewer.zoomTo(
-      cameraAnchor,
-      new Cesium.HeadingPitchRange(
-        0,
-        Cesium.Math.toRadians(-25),
-        500000
-      )
+    viewer.scene.preUpdate.addEventListener(
+      followSantaCamera
     );
 
     document.getElementById("zoomSanta").innerText =
