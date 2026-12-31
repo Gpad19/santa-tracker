@@ -1180,35 +1180,40 @@ viewer.clock.onTick.addEventListener(clock => {
 
 
 /* =====================================
-   🎥 Zoom button
+   🎥 Zoom and follow Santa
 ===================================== */
 
 document.getElementById("zoomSanta").onclick = () => {
 
-  if (followingSanta) {
+  const position = santa.position.getValue(
+    viewer.clock.currentTime
+  );
 
-    viewer.scene.preUpdate.removeEventListener(
-      followSantaCamera
-    );
+  if (!position) return;
 
-    followingSanta = false;
-    lastSantaPosition = undefined;
+  followingSanta = true;
 
-    document.getElementById("zoomSanta").innerText =
-      "🎅 Zoom to Santa";
+  lastSantaPosition = Cesium.Cartesian3.clone(position);
 
-  } else {
+  viewer.camera.lookAt(
+    position,
+    new Cesium.HeadingPitchRange(
+      0,
+      Cesium.Math.toRadians(-35),
+      2500
+    )
+  );
 
-    followingSanta = true;
-    lastSantaPosition = undefined;
+  viewer.scene.preUpdate.removeEventListener(
+    followSantaCamera
+  );
 
-    viewer.scene.preUpdate.addEventListener(
-      followSantaCamera
-    );
+  viewer.scene.preUpdate.addEventListener(
+    followSantaCamera
+  );
 
-    document.getElementById("zoomSanta").innerText =
-      "📍 Stop Following";
-  }
+  document.getElementById("zoomSanta").innerText =
+    "📍 Following Santa";
 };
 
 
