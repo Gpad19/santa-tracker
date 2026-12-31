@@ -86,20 +86,26 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
 const controller =
   viewer.scene.screenSpaceCameraController;
 
+// Allow orbiting around Santa
 controller.enableRotate = true;
-controller.enableZoom = true;
-controller.enableTilt = true;
-controller.enableLook = true;
 
-// Prevent panning away from Santa
+// Allow pinch zoom
+controller.enableZoom = true;
+
+// Allow changing the camera height and angle
+controller.enableTilt = true;
+
+// Disable looking around without orbiting
+controller.enableLook = false;
+
+// Prevent dragging the camera away from Santa
 controller.enableTranslate = false;
 
-// Smooth camera movement
-controller.inertiaSpin = 0.9;
-controller.inertiaTranslate = 0.9;
+// Smooth movement and gentle inertia
+controller.inertiaSpin = 0.85;
 controller.inertiaZoom = 0.8;
 
-// Zoom limits
+// Keep zoom limits
 controller.minimumZoomDistance = 30;
 controller.maximumZoomDistance = 5000000;
   
