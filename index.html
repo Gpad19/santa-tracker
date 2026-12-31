@@ -80,23 +80,6 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
   shouldAnimate: true
 });
 
-// Camera controls
-const controller =
-    viewer.scene.screenSpaceCameraController;
-
-controller.enableRotate = true;
-controller.enableTranslate = true;
-controller.enableZoom = true;
-controller.enableTilt = true;
-controller.enableLook = true;
-
-controller.inertiaSpin = 0.9;
-controller.inertiaTranslate = 0.9;
-controller.inertiaZoom = 0.8;
-
-controller.minimumZoomDistance = 50;
-controller.maximumZoomDistance = 5000000;
-
 // Disable atmospheric glow completely
 viewer.scene.skyAtmosphere.show = false;
 viewer.scene.globe.showGroundAtmosphere = false;
@@ -1025,70 +1008,54 @@ orientation: new Cesium.CallbackProperty((time, result) => {
   }
 });
 
-// =====================================
-// FREE ORBIT CAMERA AROUND SANTA
-// =====================================
+/* =====================================
+   🎥 Camera follows behind Santa
+===================================== */
 
-let cameraYaw = 0;
-let cameraPitch = Cesium.Math.toRadians(18);
-let cameraDistance = 775;
+// Camera position relative to the sleigh:
+// X = behind, Z = above.
+const cameraOffset = new Cesium.Cartesian3(
+  0,
+  -775,
+  130
+);
 
-let isFollowingSanta = true;
-let isDraggingCamera = false;
-let lastPointerPosition = null;
+function followSantaCamera(scene, time) {
 
-const MIN_DISTANCE = 100;
-const MAX_DISTANCE = 5000;
-const MIN_PITCH = Cesium.Math.toRadians(-15);
-const MAX_PITCH = Cesium.Math.toRadians(80);
+  const santaPosition = santa.position.getValue(time);
+  const santaOrientation = santa.orientation.getValue(time);
 
-// Camera sensitivity
-const ROTATION_SPEED = 0.006;
-const ZOOM_SPEED = 0.001;
+  if (!santaPosition || !santaOrientation) {
+    return;
+  }
 
-// Update camera position independently of sleigh orientation
-function updateSantaCamera() {
+  // Build a moving reference frame using Santa's
+  // actual position and orientation.
+  const rotation = Cesium.Matrix3.fromQuaternion(
+    santaOrientation,
+    new Cesium.Matrix3()
+  );
 
-    if (!isFollowingSanta) return;
+  const cameraTransform = Cesium.Matrix4.fromRotationTranslation(
+    rotation,
+    santaPosition,
+    new Cesium.Matrix4()
+  );
 
-    const currentTime = viewer.clock.currentTime;
-
-    const santaPosition = santa.position.getValue(
-        currentTime,
-        new Cesium.Cartesian3()
-    );
-
-    if (!santaPosition) return;
-
-    // Geographic reference frame, NOT sleigh orientation
-    const enuTransform =
-        Cesium.Transforms.eastNorthUpToFixedFrame(santaPosition);
-
-    // Calculate orbit position
-    const horizontalDistance =
-        cameraDistance * Math.cos(cameraPitch);
-
-    const verticalDistance =
-        cameraDistance * Math.sin(cameraPitch);
-
-    const offset = new Cesium.Cartesian3(
-        cameraDistance * Math.sin(cameraYaw) *
-            Math.cos(cameraPitch),
-
-        -horizontalDistance * Math.cos(cameraYaw),
-
-        verticalDistance
-    );
-
-    // Camera follows Santa's position, but not his heading
-    viewer.camera.lookAtTransform(
-        enuTransform,
-        offset
-    );
+  // Place the camera behind and above the sleigh.
+  viewer.camera.lookAtTransform(
+    cameraTransform,
+    cameraOffset
+  );
 }
 
-// Update every animation frame
-viewer.clock.onTick.addEventListener(updateSantaCamera);
+// Start following automatically.
+let followingSanta = true;
+
+viewer.scene.preUpdate.addEventListener(followSantaCamera);
+
+document.getElementById("zoomSanta").innerText =
+  "📍 Stop Following";
 
 
 /* =====================================
@@ -1200,96 +1167,33 @@ viewer.clock.onTick.addEventListener(clock => {
    🎥 Zoom button
 ===================================== */
 
-function toggleSantaFollow() {
+document.getElementById("zoomSanta").onclick = () => {
 
-    isFollowingSanta = !isFollowingSanta;
+  if (followingSanta) {
 
-    if (isFollowingSanta) {
-
-        // Resume the existing orbit camera settings
-        updateSantaCamera();
-
-        followButton.textContent = "Stop Following";
-
-    } else {
-
-        // Release camera from Santa
-        viewer.camera.lookAtTransform(
-            Cesium.Matrix4.IDENTITY
-        );
-
-        followButton.textContent = "Follow Santa";
-    }
-}
-
-  // =====================================
-// FREE CAMERA MOUSE CONTROLS
-// =====================================
-
-const cameraHandler =
-    new Cesium.ScreenSpaceEventHandler(
-        viewer.scene.canvas
+    viewer.scene.preUpdate.removeEventListener(
+      followSantaCamera
     );
 
-// Start dragging
-cameraHandler.setInputAction(function (movement) {
+    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
 
-    if (!isFollowingSanta) return;
+    followingSanta = false;
 
-    isDraggingCamera = true;
-    lastPointerPosition = movement.position;
+    document.getElementById("zoomSanta").innerText =
+      "🎅 Zoom to Santa";
 
-}, Cesium.ScreenSpaceEventType.LEFT_DOWN);
+  } else {
 
+    followingSanta = true;
 
-// Rotate around Santa
-cameraHandler.setInputAction(function (movement) {
-
-    if (!isDraggingCamera || !isFollowingSanta) return;
-
-    const dx =
-        movement.endPosition.x - lastPointerPosition.x;
-
-    const dy =
-        movement.endPosition.y - lastPointerPosition.y;
-
-    cameraYaw -= dx * ROTATION_SPEED;
-    cameraPitch += dy * ROTATION_SPEED;
-
-    cameraPitch = Cesium.Math.clamp(
-        cameraPitch,
-        MIN_PITCH,
-        MAX_PITCH
+    viewer.scene.preUpdate.addEventListener(
+      followSantaCamera
     );
 
-    lastPointerPosition = movement.endPosition;
-
-}, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
-
-
-// Stop dragging
-cameraHandler.setInputAction(function () {
-
-    isDraggingCamera = false;
-    lastPointerPosition = null;
-
-}, Cesium.ScreenSpaceEventType.LEFT_UP);
-
-
-// Zoom in and out
-cameraHandler.setInputAction(function (delta) {
-
-    if (!isFollowingSanta) return;
-
-    cameraDistance *= Math.exp(-delta * ZOOM_SPEED);
-
-    cameraDistance = Cesium.Math.clamp(
-        cameraDistance,
-        MIN_DISTANCE,
-        MAX_DISTANCE
-    );
-
-}, Cesium.ScreenSpaceEventType.WHEEL);
+    document.getElementById("zoomSanta").innerText =
+      "📍 Stop Following";
+  }
+};
 
 /* =====================================
    🎥 Initial camera
