@@ -1,1 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Santa Tracker 🎅</title>
 
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <!-- Cesium -->
+  <script src="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Cesium.js"></script>
+  <link href="https://cesium.com/downloads/cesiumjs/releases/1.115/Build/Cesium/Widgets/widgets.css"
+        rel="stylesheet" />
+
+  <style>
+    html, body, #cesiumContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: black;
+    }
+
+    #info {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(0, 0, 0, 0.65);
+      color: white;
+      padding: 14px 18px;
+      border-radius: 12px;
+      font-family: system-ui, -apple-system;
+      font-size: 14px;
+      z-index: 10;
+      min-width: 240px;
+      line-height: 1.5;
+    }
+
+    #zoomSanta {
+      position: absolute;
+      top: 240px;
+      left: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      background: rgba(255, 0, 0, 0.85);
+      color: white;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    #zoomSanta:hover {
+      background: rgba(255, 0, 0, 1);
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="cesiumContainer"></div>
+<div id="info">🎅 Preparing for departure…</div>
+<button id="zoomSanta">🎅 Zoom to Santa</button>
+
+<script>
+/* =====================================
+   🔑 Cesium ion token
+===================================== */
+Cesium.Ion.defaultAccessToken =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqdGkiOiJiZjEyOGQ2Mi1jMGUwLTRhNmMtYThhZi1lYTcyMzAwYWFiMDYiLCJpZCI6MTIxODQ5LCJpYXQiOjE2NzQxNjE4MDh9.-_OgfjufhglZ0BdQkgwdlNqABiJNfe61EzpscAFljBE";
+
+/* =====================================
+   🌍 Viewer
+===================================== */
+const viewer = new Cesium.Viewer("cesiumContainer", {
+  animation: true,
+  timeline: true,
+  shouldAnimate: true
+});
+
+// Disable atmospheric glow completely
+viewer.scene.skyAtmosphere.show = false;
+viewer.scene.globe.showGroundAtmosphere = false;
+
+// Disable HDR / bloom glow
+viewer.scene.highDynamicRange = false;
+viewer.scene.postProcessStages.bloom.enabled = false;
+
+// Keep Earth bright without glow
+viewer.scene.globe.enableLighting = false;
+
+/* =====================================
+   ⏰ Timeline
+===================================== */
+const santaStart = Cesium.JulianDate.fromIso8601("2027-12-24T11:00:00Z");
+const santaEnd   = Cesium.JulianDate.fromIso8601("2027-12-25T10:00:00Z");
+
+/* =====================================
+   🏙 Cities
+===================================== */
+const cities = [
+  { name: "North Pole, Arctic", lon: -135, lat: 90, stop: 0 },
+  { name: "Uelen, Russia", lon: -169.8098, lat: 66.1597, stop: 0 },
+  { name: "Lavrentiya, Russia", lon: -171.0000, lat: 65.5833, stop: 0 },
+  { name: "Anadyr, Russia", lon: 177.5167, lat: 64.7333, stop: 0 },
+  { name: "Magadan, Russia", lon: 150.8000, lat: 59.5667, stop: 0 },
+  { name: "Esso, Russia", lon: 158.7000, lat: 55.9333, stop: 0 },
+  { name: "Wake Island, U.S. Minor Outlying Islands", lon: 166.6470, lat: 19.2820, stop: 0 },
+  { name: "Majuro, Marshall Islands", lon: 171.3800, lat: 7.0900, stop: 0 },
+  { name: "Yaren, Nauru", lon: 166.9300, lat: -0.5500, stop: 0 },
+  { name: "Tarawa, Kiribati", lon: 172.9800, lat: 1.4500, stop: 0 },
+  { name: "Funafuti, Tuvalu", lon: 179.2000, lat: -8.5200, stop: 0 },
+  { name: "Taga, Samoa", lon: -172.5000, lat: -13.5000, stop: 0 },
+  { name: "Tongatapu, Tonga", lon: -175.2000, lat: -21.1300, stop: 0 },
+  { name: "Auckland, New Zealand", lon: 174.76, lat: -36.85, stop: 0 },
+  { name: "Gisborne, New Zealand", lon: 178.0170, lat: -38.6620, stop: 0 },
+  { name: "Christchurch, New Zealand", lon: 172.6362, lat: -43.5321, stop: 0 },
+  { name: "Chatham Islands, New Zealand", lon: -176.5500, lat: -43.9500, stop: 0 },
+  { name: "McMurdo Station, Antarctica", lon: 166.6680, lat: -77.8419, stop: 0 },
+  { name: "Wellington, New Zealand", lon: 174.78, lat: -41.29, stop: 0 },
+  { name: "Queenstown, New Zealand", lon: 168.6626, lat: -45.0312, stop: 0 },
+  { name: "Suva, Fiji", lon: 178.4501, lat: -18.1416, stop: 0 },
+  { name: "Noumea, New Caledonia", lon: 166.4580, lat: -22.2758, stop: 0 },
+  { name: "Vanuatu", lon: 168.3273, lat: -17.7333, stop: 0 }, // Port Vila
+  { name: "Honiara, Solomon Islands", lon: 159.9729, lat: -9.4456, stop: 0 },
+  { name: "Auki, Solomon Islands", lon: 160.6833, lat: -8.7670, stop: 0 },
+  { name: "Palikir, Federated States of Micronesia", lon: 158.1610, lat: 6.9178, stop: 0 },
+  { name: "Kirilsk, Kuril Islands", lon: 147.8833, lat: 45.2333, stop: 0 },
+  { name: "Nogliki, Russia", lon: 143.1667, lat: 51.8000, stop: 0 },
+  { name: "Yakutsk, Russia", lon: 129.7331, lat: 62.0355, stop: 0 },
+  { name: "Birobidzhan, Russia", lon: 132.9239, lat: 48.7948, stop: 0 },
+  { name: "Trudovoye, Russia", lon: 131.9800, lat: 43.2900, stop: 0 },
+  { name: "Arsenyev, Russia", lon: 133.2700, lat: 44.1600, stop: 0 },
+  { name: "Komsomolsk-on-Amur, Russia", lon: 137.0000, lat: 50.5500, stop: 0 },
+  { name: "Nevelsk, Sakhalin", lon: 141.8700, lat: 46.6800, stop: 0 },
+  { name: "San Vincente, Saipan, Northern Mariana Islands", lon: 145.7500, lat: 15.1660, stop: 0 },
+  { name: "Santa Rita, Guam", lon: 144.6720, lat: 13.3860, stop: 0 },
+  { name: "Kimbe, Papua New Guinea", lon: 150.1400, lat: -5.5500, stop: 0 },
+  { name: "Port Moresby, Papua New Guinea", lon: 147.1800, lat: -9.4400, stop: 0 },
+  { name: "Daru, Papua New Guinea", lon: 143.2100, lat: -9.0800, stop: 0 },
+  { name: "Cooktown, Australia", lon: 145.2500, lat: -15.4700, stop: 0 },
+  { name: "Rockhampton, Australia", lon: 150.5100, lat: -23.3800, stop: 0 },
+  { name: "Maryborough, Australia", lon: 152.7000, lat: -25.5400, stop: 0 },
+  { name: "Brisbane, Australia", lon: 153.0200, lat: -27.4700, stop: 0 },
+  { name: "Sydney, Australia", lon: 151.2100, lat: -33.8700, stop: 0 },
+  { name: "Canberra, Australia", lon: 149.1300, lat: -35.2800, stop: 0 },
+  { name: "Melbourne, Australia", lon: 144.9600, lat: -37.8100, stop: 0 },
+  { name: "Hobart, Tasmania", lon: 147.3300, lat: -42.8800, stop: 0 },
+  { name: "Adelaide, Australia", lon: 138.6000, lat: -34.9300, stop: 0 },
+  { name: "Alice Springs, Australia", lon: 133.8800, lat: -23.7000, stop: 0 },
+  { name: "Darwin, Australia", lon: 130.8400, lat: -12.4600, stop: 0 },
+  { name: "Dili, East Timor", lon: 125.5800, lat: -8.5600, stop: 0 },
+  { name: "Sorong, West Papua", lon: 131.2500, lat: -0.8600, stop: 0 },
+  { name: "Babeldaob, Palau", lon: 134.5600, lat: 7.5150, stop: 0 },
+  { name: "Iwo Jima, Japan", lon: 141.3220, lat: 24.7840, stop: 0 },
+  { name: "Sapporo, Japan", lon: 141.3545, lat: 43.0618, stop: 0 },
+  { name: "Tokyo, Japan", lon: 139.6917, lat: 35.6895, stop: 0 },
+  { name: "Kanazawa, Japan", lon: 136.6562, lat: 36.5613, stop: 0 },
+  { name: "Nagoya, Japan", lon: 136.9066, lat: 35.1815, stop: 0 },
+  { name: "Kyoto, Japan", lon: 135.7681, lat: 35.0116, stop: 0 },
+  { name: "Hiroshima, Japan", lon: 132.4553, lat: 34.3853, stop: 0 },
+  { name: "Shimonoseki, Japan", lon: 130.9460, lat: 33.9570, stop: 0 },
+  { name: "Nagasaki, Japan", lon: 129.8737, lat: 32.7503, stop: 0 },
+  { name: "Naha, Okinawa, Japan", lon: 127.6809, lat: 26.2124, stop: 0 },
+  { name: "Jeju City, South Korea", lon: 126.5312, lat: 33.4996, stop: 0 },
+  { name: "Busan, South Korea", lon: 129.0756, lat: 35.1796, stop: 0 },
+  { name: "Daejeon, South Korea", lon: 127.3845, lat: 36.3504, stop: 0 },
+  { name: "Seoul, South Korea", lon: 126.9780, lat: 37.5665, stop: 0 },
+  { name: "Pyongyang, North Korea", lon: 125.7625, lat: 39.0392, stop: 0 },
+  { name: "Shenyang, China", lon: 123.4315, lat: 41.8057, stop: 0 },
+  { name: "Harbin, China", lon: 126.5349, lat: 45.8038, stop: 0 },
+  { name: "Mudanjiang, China", lon: 129.6330, lat: 44.5830, stop: 0 },
+  { name: "Great Wall, China", lon: 116.5704, lat: 40.4319, stop: 0 }, // Badaling area
+  { name: "Beijing, China", lon: 116.4074, lat: 39.9042, stop: 0 },
+  { name: "Qingdao, China", lon: 120.3826, lat: 36.0671, stop: 0 },
+  { name: "Shanghai, China", lon: 121.4737, lat: 31.2304, stop: 0 },
+  { name: "Taipei, Taiwan", lon: 121.5654, lat: 25.0330, stop: 0 },
+  { name: "Davao City, Philippines", lon: 125.6128, lat: 7.1907, stop: 0 },
+  { name: "Manila, Philippines", lon: 120.9842, lat: 14.5995, stop: 0 },
+  { name: "Hong Kong", lon: 114.1694, lat: 22.3193, stop: 0 },
+  { name: "Guangzhou, China", lon: 113.2644, lat: 23.1291, stop: 0 },
+  { name: "Changsha, China", lon: 112.9388, lat: 28.2282, stop: 0 },
+  { name: "Xi’an, China", lon: 108.9398, lat: 34.3416, stop: 0 },
+  { name: "Chongqing, China", lon: 106.5516, lat: 29.5630, stop: 0 },
+  { name: "Chengdu, China", lon: 104.0665, lat: 30.5728, stop: 0 },
+  { name: "Kunming, China", lon: 102.7123, lat: 25.0406, stop: 0 },
+  { name: "Haikou, China", lon: 110.3312, lat: 20.0310, stop: 0 },
+  { name: "Bandar Seri Begawan, Brunei", lon: 114.9420, lat: 4.9031, stop: 0 },
+  { name: "Bintulu, Malaysia", lon: 113.0350, lat: 3.1660, stop: 0 },
+  { name: "Sampit, Indonesia", lon: 112.9500, lat: -2.5300, stop: 0 },
+  { name: "Broome, Australia", lon: 122.2359, lat: -17.9614, stop: 0 },
+  { name: "Newman, Australia", lon: 119.7350, lat: -23.3550, stop: 0 },
+  { name: "Perth, Australia", lon: 115.8605, lat: -31.9505, stop: 0 },
+  { name: "Geraldton, Australia", lon: 114.6128, lat: -28.7770, stop: 0 },
+  { name: "The Settlement, Christmas Island", lon: 105.6700, lat: -10.4870, stop: 0 },
+  { name: "Padang, Indonesia", lon: 100.35427, lat: -0.94924, stop: 0 },
+  { name: "Jakarta, Indonesia", lon: 106.8269, lat: -6.1753, stop: 0 },
+  { name: "Natuna Besar, Indonesia", lon: 108.20204, lat: 3.91659, stop: 0 },
+  { name: "Singapore", lon: 103.85007, lat: 1.28967, stop: 0 },
+  { name: "Pekanbaru, Indonesia", lon: 101.4516, lat: 0.5262, stop: 0 },
+  { name: "Kuala Lumpur, Malaysia", lon: 101.65641, lat: 3.06897, stop: 0 },
+  { name: "Terengganu, Malaysia", lon: 103.1383, lat: 5.3296, stop: 0 },
+  { name: "Hat Yai, Thailand", lon: 100.467, lat: 7.017, stop: 0 },
+  { name: "Phi Phi Islands, Thailand", lon: 98.7703, lat: 7.7363, stop: 0 }, 
+  { name: "Bangkok, Thailand", lon: 100.5018, lat: 13.7563, stop: 0 },
+  { name: "Phnom Penh, Cambodia", lon: 104.9282, lat: 11.5564, stop: 0 },
+  { name: "Da Nang, Vietnam", lon: 108.2022, lat: 16.0544, stop: 0 },
+  { name: "Hanoi, Vietnam", lon: 105.8342, lat: 21.0278, stop: 0 },
+  { name: "Chiang Mai, Thailand", lon: 98.9853, lat: 18.7883, stop: 0 },
+  { name: "Vientiane, Laos", lon: 102.6331, lat: 17.9757, stop: 0 },
+  { name: "Yangon, Myanmar", lon: 96.1561, lat: 16.8661, stop: 0 },
+  { name: "Lhasa, Tibet, China", lon: 91.1322, lat: 29.6525, stop: 0 },
+  { name: "Zhangye, China", lon: 100.4498, lat: 38.9259, stop: 0 },
+  { name: "Ulaanbaatar, Mongolia", lon: 106.9057, lat: 47.8864, stop: 0 },
+  { name: "Norilsk, Russia", lon: 88.2027, lat: 69.3558, stop: 0 },
+  { name: "Burmistrovo, Russia", lon: 83.0000, lat: 54.0000, stop: 0 },
+  { name: "Astana, Kazakhstan", lon: 71.4491, lat: 51.1694, stop: 0 },
+  { name: "Bishkek, Kyrgyzstan", lon: 74.5698, lat: 42.8746, stop: 0 },
+  { name: "Gangtok, India", lon: 88.6138, lat: 27.3389, stop: 0 },
+  { name: "Thimphu, Bhutan", lon: 89.6390, lat: 27.4728, stop: 0 },
+  { name: "Dhaka, Bangladesh", lon: 90.4125, lat: 23.8103, stop: 0 },
+  { name: "Kolkata, India", lon: 88.3639, lat: 22.5726, stop: 0 },
+  { name: "Kathmandu, Nepal", lon: 85.3240, lat: 27.7172, stop: 0 },
+  { name: "Mussoorie, India", lon: 78.0644, lat: 30.4598, stop: 0 },
+  { name: "New Delhi, India", lon: 77.2090, lat: 28.6139, stop: 0 },
+  { name: "Colombo, Sri Lanka", lon: 79.8612, lat: 6.9271, stop: 0 },
+{ name: "Addu City, Maldives", lon: 73.1000, lat: -0.6300, stop: 0 },
+{ name: "Bangalore, India", lon: 77.5946, lat: 12.9716, stop: 0 },
+{ name: "Mumbai, India", lon: 72.8777, lat: 19.0760, stop: 0 },
+{ name: "Ahmedabad, India", lon: 72.5714, lat: 23.0225, stop: 0 },
+{ name: "Karachi, Pakistan", lon: 67.0011, lat: 24.8607, stop: 0 },
+{ name: "Lahore, Pakistan", lon: 74.3587, lat: 31.5204, stop: 0 },
+{ name: "Islamabad, Pakistan", lon: 73.0479, lat: 33.6844, stop: 0 },
+{ name: "Gilgit, Pakistan", lon: 74.3144, lat: 35.9208, stop: 0 },
+{ name: "Dushanbe, Tajikistan", lon: 68.7870, lat: 38.5598, stop: 0 },
+{ name: "Samarkand, Uzbekistan", lon: 66.9597, lat: 39.6542, stop: 0 },
+{ name: "Karsakpay, Kazakhstan", lon: 66.9000, lat: 47.0000, stop: 0 },
+{ name: "Chelyabinsk, Russia", lon: 61.4026, lat: 55.1644, stop: 0 },
+{ name: "Yekaterinburg, Russia", lon: 60.6057, lat: 56.8389, stop: 0 },
+{ name: "Volgograd, Russia", lon: 44.5018, lat: 48.7080, stop: 0 },
+{ name: "Ashgabat, Turkmenistan", lon: 58.3261, lat: 37.9601, stop: 0 },
+{ name: "Dubai, United Arab Emirates", lon: 55.2708, lat: 25.2048, stop: 0 },
+{ name: "Muscat Governorate, Oman", lon: 58.4059, lat: 23.5880, stop: 0 },
+{ name: "Abu Dhabi, United Arab Emirates", lon: 54.3773, lat: 24.4539, stop: 0 },
+{ name: "Tehran, Iran", lon: 51.3890, lat: 35.6892, stop: 0 },
+{ name: "Baku, Azerbaijan", lon: 49.8671, lat: 40.4093, stop: 0 },
+{ name: "Tbilisi, Georgia", lon: 44.8271, lat: 41.7151, stop: 0 },
+{ name: "Yerevan, Armenia", lon: 44.5152, lat: 40.1792, stop: 0 },
+{ name: "Ganja, Azerbaijan", lon: 46.3606, lat: 40.6828, stop: 0 },
+{ name: "Vanadzor, Armenia", lon: 44.4939, lat: 40.8128, stop: 0 },
+{ name: "Khorramabad, Iran", lon: 48.3558, lat: 33.4878, stop: 0 },
+{ name: "Manama, Bahrain", lon: 50.5860, lat: 26.2235, stop: 0 },
+{ name: "Doha, Qatar", lon: 51.5310, lat: 25.2854, stop: 0 },
+{ name: "Socotra Island, Yemen", lon: 53.8237, lat: 12.4634, stop: 0 },
+{ name: "Mogadishu, Somalia", lon: 45.3182, lat: 2.0469, stop: 0 },
+{ name: "Victoria, Seychelles", lon: 55.4500, lat: -4.6191, stop: 0 },
+{ name: "Verte Rocks, Glorioso Islands", lon: 47.3000, lat: -11.5500, stop: 0 },
+{ name: "Saint-Denis, Reunion", lon: 55.4481, lat: -20.8821, stop: 0 },
+{ name: "Port Louis, Mauritius", lon: 57.5012, lat: -20.1609, stop: 0 },
+{ name: "Port-aux-Francais", lon: 70.2167, lat: -49.3500, stop: 0 },
+{ name: "Antananarivo, Madagascar", lon: 47.5079, lat: -18.8792, stop: 0 },
+{ name: "Moroni, Union of the Comoros", lon: 43.2551, lat: -11.7172, stop: 0 },
+{ name: "Zanzibar, Tanzania", lon: 39.2083, lat: -6.1659, stop: 0 },
+{ name: "Nairobi, Kenya", lon: 36.8219, lat: -1.2921, stop: 0 },
+{ name: "Addis Ababa, Ethiopia", lon: 38.7578, lat: 8.9806, stop: 0 },
+{ name: "Djibouti, Djibouti", lon: 43.1456, lat: 11.5721, stop: 0 },
+{ name: "Sana'a, Yemen", lon: 44.2075, lat: 15.3694, stop: 0 },
+{ name: "Mecca, Saudi Arabia", lon: 39.8579, lat: 21.3891, stop: 0 },
+{ name: "Riyadh, Saudi Arabia", lon: 46.6753, lat: 24.7136, stop: 0 },
+{ name: "Kuwait City, Kuwait", lon: 47.9774, lat: 29.3759, stop: 0 },
+{ name: "Al Basrah, Iraq", lon: 47.7804, lat: 30.5085, stop: 0 },
+{ name: "Baghdad, Iraq", lon: 44.3661, lat: 33.3152, stop: 0 },
+{ name: "Adana, Turkey", lon: 35.3213, lat: 36.9914, stop: 0 },
+{ name: "Kyiv, Ukraine", lon: 30.5234, lat: 50.4501, stop: 0 },
+{ name: "Moscow, Russia", lon: 37.6173, lat: 55.7558, stop: 0 },
+{ name: "Pechora, Russia", lon: 57.2230, lat: 65.1472, stop: 0 },
+{ name: "St Petersburg, Russia", lon: 30.3351, lat: 59.9343, stop: 0 },
+{ name: "Tartu, Estonia", lon: 26.7290, lat: 58.3780, stop: 0 },
+{ name: "Mikkeli, Finland", lon: 27.2721, lat: 61.6886, stop: 0 },
+{ name: "Helsinki, Finland", lon: 24.9384, lat: 60.1699, stop: 0 },
+{ name: "Riga, Latvia", lon: 24.1052, lat: 56.9496, stop: 0 },
+{ name: "Vilnius, Lithuania", lon: 25.2797, lat: 54.6872, stop: 0 },
+{ name: "Odessa, Ukraine", lon: 30.7233, lat: 46.4825, stop: 0 },
+{ name: "Chisinau, Moldova", lon: 28.8638, lat: 47.0105, stop: 0 },
+{ name: "Bucharest, Romania", lon: 26.1025, lat: 44.4268, stop: 0 },
+{ name: "Plovdiv, Bulgaria", lon: 24.7453, lat: 42.1354, stop: 0 },
+{ name: "Istanbul, Turkey", lon: 28.9784, lat: 41.0082, stop: 0 },
+{ name: "Ankara, Turkey", lon: 32.8597, lat: 39.9334, stop: 0 },
+{ name: "Van, Turkey", lon: 43.3832, lat: 38.5012, stop: 0 },
+{ name: "Antalya, Turkey", lon: 30.7133, lat: 36.8969, stop: 0 },
+{ name: "Santorini, Greece", lon: 25.4615, lat: 36.3932, stop: 0 },
+{ name: "Athens, Greece", lon: 23.7275, lat: 37.9838, stop: 0 },
+{ name: "Izmir, Turkey", lon: 27.1428, lat: 38.4237, stop: 0 },
+{ name: "Amman, Jordan", lon: 35.9304, lat: 31.9454, stop: 0 },
+{ name: "Tel Aviv, Israel", lon: 34.7818, lat: 32.0853, stop: 0 },
+{ name: "Nicosia, Cyprus", lon: 33.3823, lat: 35.1856, stop: 0 },
+{ name: "Zahle, Lebanon", lon: 35.9020, lat: 33.8463, stop: 0 },
+{ name: "Bethlehem", lon: 35.2034, lat: 31.7054, stop: 0 },
+{ name: "Cairo, Egypt", lon: 31.2357, lat: 30.0444, stop: 0 },
+{ name: "Alexandria, Egypt", lon: 29.9187, lat: 31.2001, stop: 0 },
+{ name: "Luxor, Egypt", lon: 32.6396, lat: 25.6872, stop: 0 },
+{ name: "Asmara, Eritrea", lon: 38.9318, lat: 15.3229, stop: 0 },
+{ name: "Khartoum, Sudan", lon: 32.5599, lat: 15.5007, stop: 0 },
+{ name: "Juba, South Sudan", lon: 31.5825, lat: 4.8594, stop: 0 },
+{ name: "Kampala, Uganda", lon: 32.5825, lat: 0.3476, stop: 0 },
+{ name: "Kigali, Rwanda", lon: 29.8739, lat: -1.9441, stop: 0 },
+{ name: "Bujumbura, Burundi", lon: 29.3644, lat: -3.3614, stop: 0 },
+{ name: "Kamina, Democratic Republic of the Congo", lon: 25.0000, lat: -8.7386, stop: 0 },
+{ name: "Lusaka, Zambia", lon: 28.3228, lat: -15.3875, stop: 0 },
+{ name: "Lilongwe, Malawi", lon: 33.7741, lat: -13.9626, stop: 0 },
+{ name: "Beira, Mozambique", lon: 34.8389, lat: -19.8436, stop: 0 },
+{ name: "Bulawayo, Zimbabwe", lon: 28.5833, lat: -20.1325, stop: 0 },
+{ name: "Gaborone, Botswana", lon: 25.9231, lat: -24.6282, stop: 0 },
+{ name: "Johannesburg, South Africa", lon: 28.0473, lat: -26.2041, stop: 0 },
+{ name: "Maputo, Mozambique", lon: 32.5732, lat: -25.9692, stop: 0 },
+{ name: "Maseru, Lesotho", lon: 27.4833, lat: -29.3151, stop: 0 },
+{ name: "Cape Town, South Africa", lon: 18.4241, lat: -33.9249, stop: 0 },
+{ name: "Windhoek, Namibia", lon: 17.0832, lat: -22.5609, stop: 0 },
+{ name: "Luanda, Angola", lon: 13.2344, lat: -8.8390, stop: 0 },
+{ name: "Kinshasa, Democratic Republic of the Congo", lon: 15.2663, lat: -4.4419, stop: 0 },
+{ name: "Moanda, Gabon", lon: 13.1987, lat: -1.5665, stop: 0 },
+{ name: "Port-Gentil, Gabon", lon: 8.7815, lat: -0.7193, stop: 0 },
+{ name: "Malabo, Equatorial Guinea", lon: 8.7817, lat: 3.7523, stop: 0 },
+{ name: "Yaounde, Cameroon", lon: 11.5021, lat: 3.8480, stop: 0 },
+{ name: "Bangui, Central African Republic", lon: 18.5582, lat: 4.3947, stop: 0 },
+{ name: "Abuja, Nigeria", lon: 7.4951, lat: 9.0765, stop: 0 },
+{ name: "Cotonou, Benin", lon: 2.3912, lat: 6.3703, stop: 0 },
+{ name: "Agadez, Niger", lon: 7.9911, lat: 16.9730, stop: 0 },
+{ name: "Ati, Chad", lon: 18.3333, lat: 13.2167, stop: 0 },
+{ name: "Sabha, Libya", lon: 14.4264, lat: 27.0377, stop: 0 },
+{ name: "Tripoli, Libya", lon: 13.1913, lat: 32.8872, stop: 0 },
+{ name: "Valletta, Malta", lon: 14.5141, lat: 35.8992, stop: 0 },
+{ name: "Rome, Italy", lon: 12.4964, lat: 41.9028, stop: 0 },
+{ name: "Fonni, Sardinia, Italy", lon: 9.2500, lat: 40.1200, stop: 0 },
+{ name: "Ajaccio, Corsica, France", lon: 8.7386, lat: 41.9192, stop: 0 },
+{ name: "Fidenza, Italy", lon: 10.0615, lat: 44.8667, stop: 0 },
+{ name: "San Marino", lon: 12.4578, lat: 43.9424, stop: 0 },
+{ name: "Dubrovnik, Croatia", lon: 18.0944, lat: 42.6507, stop: 0 },
+{ name: "Podgorica, Montenegro", lon: 19.2594, lat: 42.4304, stop: 0 },
+{ name: "Tirana, Albania", lon: 19.8187, lat: 41.3275, stop: 0 },
+{ name: "Veles, Republic of Macedonia", lon: 21.7753, lat: 41.7156, stop: 0 },
+{ name: "Pristina, Kosovo", lon: 21.1655, lat: 42.6629, stop: 0 },
+{ name: "Sarajevo, Bosnia and Herzegovina", lon: 18.4131, lat: 43.8563, stop: 0 },
+{ name: "Venice, Italy", lon: 12.3155, lat: 45.4408, stop: 0 },
+{ name: "Maribor, Slovenia", lon: 15.6459, lat: 46.5547, stop: 0 },
+{ name: "Belgrade, Serbia", lon: 20.4489, lat: 44.7866, stop: 0 },
+{ name: "Budapest, Hungary", lon: 19.0402, lat: 47.4979, stop: 0 },
+{ name: "Krakow, Poland", lon: 19.9445, lat: 50.0647, stop: 0 },
+{ name: "Vienna, Austria", lon: 16.3738, lat: 48.2082, stop: 0 },
+{ name: "Freising, Germany", lon: 11.7440, lat: 48.4029, stop: 0 },
+{ name: "Prague, Czech Republic", lon: 14.4378, lat: 50.0755, stop: 0 },
+{ name: "Bratislava, Slovakia", lon: 17.1077, lat: 48.1486, stop: 0 },
+{ name: "Warsaw, Poland", lon: 21.0122, lat: 52.2297, stop: 0 },
+{ name: "Gdansk, Poland", lon: 18.6466, lat: 54.3520, stop: 0 },
+{ name: "Stockholm, Sweden", lon: 18.0686, lat: 59.3293, stop: 0 },
+{ name: "Berlin, Germany", lon: 13.4050, lat: 52.5200, stop: 0 },
+{ name: "Copenhagen, Denmark", lon: 12.5683, lat: 55.6761, stop: 0 },
+{ name: "Alta, Norway", lon: 23.2717, lat: 69.9689, stop: 0 },
+{ name: "Trondheim, Norway", lon: 10.3951, lat: 63.4305, stop: 0 },
+{ name: "Bergen, Norway", lon: 5.3221, lat: 60.3913, stop: 0 },
+{ name: "Wolfsburg, Germany", lon: 10.7865, lat: 52.4227, stop: 0 },
+{ name: "Zurich, Switzerland", lon: 8.5417, lat: 47.3769, stop: 0 },
+{ name: "Kaiserslautern, Germany", lon: 7.7680, lat: 49.4401, stop: 0 },
+{ name: "Munich, Germany", lon: 11.5820, lat: 48.1351, stop: 0 },
+{ name: "Basel, Switzerland", lon: 7.5886, lat: 47.5596, stop: 0 },
+{ name: "Hallstatt, Austria", lon: 13.6493, lat: 47.5622, stop: 0 },
+{ name: "Brescia, Italy", lon: 10.2118, lat: 45.5416, stop: 0 },
+{ name: "Vaduz, Liechtenstein", lon: 9.5209, lat: 47.1410, stop: 0 },
+{ name: "Amsterdam, The Netherlands", lon: 4.9041, lat: 52.3676, stop: 0 },
+{ name: "Vleteren, Belgium", lon: 2.7167, lat: 50.9333, stop: 0 },
+{ name: "Roermond, The Netherlands", lon: 5.9875, lat: 51.1942, stop: 0 },
+{ name: "Brussels, Belgium", lon: 4.3517, lat: 50.8503, stop: 0 },
+{ name: "Luxembourg, Luxembourg", lon: 6.1296, lat: 49.6116, stop: 0 },
+{ name: "Paris, France", lon: 2.3522, lat: 48.8566, stop: 0 },
+{ name: "Limoges, France", lon: 1.2611, lat: 45.8336, stop: 0 },
+{ name: "Metz, France", lon: 6.1757, lat: 49.1193, stop: 0 },
+{ name: "Geneva, Switzerland", lon: 6.1432, lat: 46.2044, stop: 0 },
+{ name: "Monaco", lon: 7.4246, lat: 43.7384, stop: 0 },
+{ name: "Marseille, France", lon: 5.3698, lat: 43.2965, stop: 0 },
+{ name: "Andorra la Vella, Andorra", lon: 1.5218, lat: 42.5063, stop: 0 },
+{ name: "Bilbao, Spain", lon: -2.9350, lat: 43.2630, stop: 0 },
+{ name: "Barcelona, Spain", lon: 2.1734, lat: 41.3851, stop: 0 },
+{ name: "Madrid, Spain", lon: -3.7038, lat: 40.4168, stop: 0 },
+{ name: "Palma, Majorca", lon: 2.6502, lat: 39.5696, stop: 0 },
+{ name: "Tangier, Morocco", lon: -5.8125, lat: 35.7595, stop: 0 },
+{ name: "Cordoba, Spain", lon: -4.7794, lat: 37.8882, stop: 0 },
+{ name: "Tunis, Tunisia", lon: 10.1815, lat: 36.8065, stop: 0 },
+{ name: "Ain Salah, Algeria", lon: 2.4600, lat: 27.1970, stop: 0 },
+{ name: "Dire, Mali", lon: -10.9667, lat: 16.2667, stop: 0 },
+{ name: "Kiffa, Mauritania", lon: -11.4045, lat: 16.6207, stop: 0 },
+{ name: "Bamako, Mali", lon: -8.0029, lat: 12.6392, stop: 0 },
+{ name: "Bobo-Dioulasso, Burkina Faso", lon: -4.2979, lat: 11.1771, stop: 0 },
+{ name: "Lome, Togo", lon: 1.2228, lat: 6.1375, stop: 0 },
+{ name: "Sao Tome, São Tomé and Príncipe", lon: 6.7273, lat: 0.3365, stop: 0 },
+{ name: "Kumasi, Ghana", lon: -1.6244, lat: 6.6885, stop: 0 },
+{ name: "Bouake, Côte d’Ivoire", lon: -5.0300, lat: 7.6900, stop: 0 },
+{ name: "Monrovia, Liberia", lon: -10.7969, lat: 6.3005, stop: 0 },
+{ name: "Freetown, Sierra Leone", lon: -13.2317, lat: 8.4657, stop: 0 },
+{ name: "Labe, Guinea", lon: -12.2982, lat: 11.3182, stop: 0 },
+{ name: "Bissau, Guinea-Bissau", lon: -15.5984, lat: 11.8636, stop: 0 },
+{ name: "Banjul, The Gambia", lon: -16.5790, lat: 13.4549, stop: 0 },
+{ name: "Touba, Senegal", lon: -15.8833, lat: 14.8667, stop: 0 },
+{ name: "Nouakchott, Mauritania", lon: -15.9785, lat: 18.0735, stop: 0 },
+{ name: "Dakhla, Western Sahara", lon: -15.9582, lat: 23.6848, stop: 0 },
+{ name: "Smara, Western Sahara", lon: -11.6833, lat: 26.7384, stop: 0 },
+{ name: "Agadir, Morocco", lon: -9.5981, lat: 30.4278, stop: 0 },
+{ name: "Casablanca, Morocco", lon: -7.5898, lat: 33.5731, stop: 0 },
+{ name: "Lisbon, Portugal", lon: -9.1393, lat: 38.7223, stop: 0 },
+{ name: "Porto, Portugal", lon: -8.6291, lat: 41.1579, stop: 0 },
+{ name: "Southampton, England", lon: -1.4044, lat: 50.9097, stop: 0 },
+{ name: "Dover, England", lon: 1.3134, lat: 51.1279, stop: 0 },
+{ name: "London, England", lon: -0.1276, lat: 51.5072, stop: 0 },
+{ name: "Cardiff, Wales", lon: -3.1791, lat: 51.4816, stop: 0 },
+{ name: "Durham, England", lon: -1.5762, lat: 54.7753, stop: 0 },
+{ name: "Carlisle, England", lon: -2.9366, lat: 54.8951, stop: 0 },
+{ name: "Edinburgh, Scotland", lon: -3.1883, lat: 55.9533, stop: 0 },
+{ name: "Belfast, Northern Ireland", lon: -5.9301, lat: 54.5973, stop: 0 },
+{ name: "Cookstown, Northern Ireland", lon: -6.7450, lat: 54.6430, stop: 0 },
+{ name: "Dublin, Ireland", lon: -6.2603, lat: 53.3498, stop: 0 },
+{ name: "Cork, Ireland", lon: -8.4863, lat: 51.8985, stop: 0 },
+{ name: "Torshavn, Faroe Islands", lon: -6.7716, lat: 62.0079, stop: 0 },
+{ name: "Reykjavik, Iceland", lon: -21.9426, lat: 64.1466, stop: 0 },
+{ name: "Ponta Delgada, Sao Miguel, The Azores", lon: -25.6756, lat: 37.7412, stop: 0 },
+{ name: "Mindelo, Cape Verde", lon: -24.9804, lat: 16.8869, stop: 0 },
+{ name: "Natal, Brazil", lon: -35.2094, lat: -5.7793, stop: 0 },
+  { name: "Salvador, Brazil", lon: -38.5014, lat: -12.9777, stop: 0 },
+{ name: "King Edward Point, South Georgia and the South Sandwich Islands", lon: -36.5092, lat: -54.2833, stop: 0 },
+{ name: "Palmer Station, Antarctica", lon: -64.0531, lat: -64.7742, stop: 0 },
+{ name: "Stanley, Falkland Islands", lon: -57.8517, lat: -51.6977, stop: 0 },
+{ name: "Punta Arenas, Chile", lon: -70.9171, lat: -53.1638, stop: 0 },
+{ name: "Rio Gallegos, Argentina", lon: -69.2168, lat: -51.6230, stop: 0 },
+{ name: "Comodoro Rivadavia, Argentina", lon: -67.4966, lat: -45.8641, stop: 0 },
+{ name: "San Carlos de Bariloche, Argentina", lon: -71.3103, lat: -41.1335, stop: 0 },
+{ name: "Santiago, Chile", lon: -70.6693, lat: -33.4489, stop: 0 },
+{ name: "Montevideo, Uruguay", lon: -56.1645, lat: -34.9011, stop: 0 },
+{ name: "Asuncion, Paraguay", lon: -57.5759, lat: -25.2637, stop: 0 },
+{ name: "São Paulo, Brazil", lon: -46.6333, lat: -23.5505, stop: 0 },
+{ name: "Rio de Janeiro, Brazil", lon: -43.1729, lat: -22.9068, stop: 0 },
+{ name: "Brasilia, Brazil", lon: -47.8825, lat: -15.7942, stop: 0 },
+{ name: "Cayenne, French Guiana", lon: -52.3260, lat: 4.9224, stop: 0 },
+{ name: "Paramaribo, Suriname", lon: -55.2038, lat: 5.8520, stop: 0 },
+{ name: "Manaus, Brazil", lon: -60.0217, lat: -3.1190, stop: 0 },
+{ name: "Georgetown, Guyana", lon: -58.1551, lat: 6.8013, stop: 0 },
+{ name: "San Fernando, Trinidad and Tobago", lon: -61.4619, lat: 10.2800, stop: 0 },
+{ name: "St George's, Grenada", lon: -61.7523, lat: 12.0561, stop: 0 },
+{ name: "Kingstown, Saint Vincent and the Grenadines", lon: -61.2248, lat: 13.1600, stop: 0 },
+{ name: "Bridgetown, Barbados", lon: -59.6167, lat: 13.0975, stop: 0 },
+{ name: "Castries, Saint Lucia", lon: -60.9875, lat: 14.0101, stop: 0 },
+{ name: "Saint-Pierre, Martinique", lon: -61.1750, lat: 14.7439, stop: 0 },
+{ name: "Roseau, Dominica", lon: -61.3881, lat: 15.3017, stop: 0 },
+{ name: "Port-Louis, Guadeloupe", lon: -61.5333, lat: 16.4167, stop: 0 },
+{ name: "St John's, Antigua and Barbuda", lon: -61.8468, lat: 17.1274, stop: 0 },
+{ name: "Basseterre, Saint Kitts and Nevis", lon: -62.7177, lat: 17.3026, stop: 0 },
+{ name: "Philipsburg, Sint Maarten", lon: -63.0458, lat: 18.0260, stop: 0 },
+{ name: "Ikeq Island, Greenland", lon: -37.0000, lat: 65.6000, stop: 0 },
+{ name: "Tasiilaq, Greenland", lon: -37.6368, lat: 65.6145, stop: 0 },
+{ name: "Alert, Nunavut, Canada", lon: -62.3481, lat: 82.5018, stop: 0 },
+{ name: "Clyde River, Canada", lon: -68.5167, lat: 70.4692, stop: 0 },
+{ name: "Nuuk, Greenland", lon: -51.7216, lat: 64.1814, stop: 0 },
+{ name: "St John's, Newfoundland and Labrador, Canada", lon: -52.7126, lat: 47.5615, stop: 0 },
+{ name: "Deer Lake, Newfoundland and Labrador, Canada", lon: -57.4269, lat: 49.1744, stop: 0 },
+{ name: "Happy Valley-Goose Bay, Newfoundland and Labrador, Canada", lon: -60.3258, lat: 53.3017, stop: 0 },
+{ name: "Halifax, Nova Scotia, Canada", lon: -63.5752, lat: 44.6488, stop: 0 },
+{ name: "Charlottetown, Prince Edward Island, Canada", lon: -63.1311, lat: 46.2382, stop: 0 },
+{ name: "Moncton, New Brunswick, Canada", lon: -64.7782, lat: 46.0878, stop: 0 },
+{ name: "Hamilton, Bermuda", lon: -64.7830, lat: 32.2949, stop: 0 },
+{ name: "San Juan, Puerto Rico", lon: -66.1057, lat: 18.4655, stop: 0 },
+{ name: "Oranjestad, Aruba", lon: -70.0270, lat: 12.5092, stop: 0 },
+{ name: "Willemstad, Curaçao", lon: -68.9335, lat: 12.1084, stop: 0 },
+{ name: "Caracas, Venezuela", lon: -66.9036, lat: 10.4806, stop: 0 },
+{ name: "Amazon Rainforest, Brazil", lon: -60.0000, lat: -3.0000, stop: 0 },
+{ name: "Santa Cruz de la Sierra, Bolivia", lon: -63.1812, lat: -17.7833, stop: 0 },
+{ name: "La Paz, Bolivia", lon: -68.1193, lat: -16.4897, stop: 0 },
+{ name: "Cusco, Peru", lon: -71.9675, lat: -13.5319, stop: 0 },
+{ name: "Lima, Peru", lon: -77.0428, lat: -12.0464, stop: 0 },
+{ name: "Quito, Ecuador", lon: -78.4678, lat: -0.1807, stop: 0 },
+{ name: "Bogotá, Colombia", lon: -74.0721, lat: 4.7110, stop: 0 },
+{ name: "Kingston, Jamaica", lon: -76.7936, lat: 17.9712, stop: 0 },
+{ name: "Port-au-Prince, Haiti", lon: -72.3074, lat: 18.5944, stop: 0 },
+{ name: "Santo Domingo, Dominican Republic", lon: -69.9312, lat: 18.4861, stop: 0 },
+{ name: "Santiago de Cuba, Cuba", lon: -75.8302, lat: 20.0169, stop: 0 },
+{ name: "Havana, Cuba", lon: -82.3666, lat: 23.1136, stop: 0 },
+{ name: "Nassau, The Bahamas", lon: -77.3554, lat: 25.0443, stop: 0 },
+{ name: "Fort Lauderdale, Florida, United States", lon: -80.1373, lat: 26.1224, stop: 0 },
+{ name: "Key West, Florida, United States", lon: -81.7800, lat: 24.5551, stop: 0 },
+{ name: "Orlando, Florida, United States", lon: -81.3792, lat: 28.5383, stop: 0 },
+{ name: "Savannah, Georgia, United States", lon: -81.0998, lat: 32.0809, stop: 0 },
+{ name: "Columbus, Georgia, United States", lon: -84.9877, lat: 32.4610, stop: 0 },
+{ name: "Marietta, Georgia, United States", lon: -84.5499, lat: 33.9526, stop: 0 },
+{ name: "Easley, South Carolina, United States", lon: -82.6015, lat: 34.8298, stop: 0 },
+{ name: "Raleigh, North Carolina, United States", lon: -78.6382, lat: 35.7796, stop: 0 },
+{ name: "Myrtle Beach, South Carolina, United States", lon: -78.8867, lat: 33.6891, stop: 0 },
+{ name: "Holly Ridge, North Carolina, United States", lon: -77.5558, lat: 34.4954, stop: 0 },
+{ name: "Moyock, North Carolina, United States", lon: -76.1788, lat: 36.5246, stop: 0 },
+{ name: "Norfolk, Virginia, United States", lon: -76.2859, lat: 36.8508, stop: 0 },
+{ name: "Richmond, Virginia, United States", lon: -77.4360, lat: 37.5407, stop: 0 },
+{ name: "Milton, Delaware, United States", lon: -75.3099, lat: 38.7776, stop: 0 },
+{ name: "Washington, D.C., United States", lon: -77.0369, lat: 38.9072, stop: 0 },
+{ name: "Annapolis, Maryland, United States", lon: -76.4922, lat: 38.9784, stop: 0 },
+{ name: "State College, Pennsylvania, United States", lon: -77.8600, lat: 40.7934, stop: 0 },
+{ name: "Philadelphia, Pennsylvania, United States", lon: -75.1652, lat: 39.9526, stop: 0 },
+{ name: "Atlantic City, New Jersey, United States", lon: -74.4229, lat: 39.3643, stop: 0 },
+{ name: "New York City, New York, United States", lon: -74.0060, lat: 40.7128, stop: 0 },
+{ name: "Newport, Rhode Island, United States", lon: -71.3128, lat: 41.4901, stop: 0 },
+{ name: "Southampton, New York, United States", lon: -72.3900, lat: 40.8843, stop: 0 },
+{ name: "Ipswich, Massachusetts, United States", lon: -70.8412, lat: 42.6792, stop: 0 },
+{ name: "Nantucket, Massachusetts, United States", lon: -70.0995, lat: 41.2835, stop: 0 },
+{ name: "Simsbury, Connecticut, United States", lon: -72.8018, lat: 41.8790, stop: 0 },
+{ name: "Greensboro, Vermont, United States", lon: -72.2954, lat: 44.5781, stop: 0 },
+{ name: "Portsmouth, New Hampshire, United States", lon: -70.7626, lat: 43.0718, stop: 0 },
+{ name: "Berlin, New Hampshire, United States", lon: -71.1851, lat: 44.4687, stop: 0 },
+{ name: "Brunswick, Maine, United States", lon: -69.9653, lat: 43.9145, stop: 0 },
+{ name: "Augusta, Maine, United States", lon: -69.7795, lat: 44.3106, stop: 0 },
+{ name: "Saguenay, Quebec, Canada", lon: -71.0680, lat: 48.4280, stop: 0 },
+{ name: "Quebec City, Quebec, Canada", lon: -71.2080, lat: 46.8139, stop: 0 },
+{ name: "Montreal, Quebec, Canada", lon: -73.5673, lat: 45.5017, stop: 0 },
+{ name: "Radisson, Quebec, Canada", lon: -77.6270, lat: 53.7833, stop: 0 },
+{ name: "Ottawa, Ontario, Canada", lon: -75.6972, lat: 45.4215, stop: 0 },
+{ name: "Albany, New York, United States", lon: -73.7562, lat: 42.6526, stop: 0 },
+{ name: "Lakewood, New York, United States", lon: -79.3253, lat: 42.1042, stop: 0 },
+{ name: "Niagara Falls, Ontario, Canada", lon: -79.0849, lat: 43.0896, stop: 0 },
+{ name: "Toronto, Ontario, Canada", lon: -79.3832, lat: 43.6532, stop: 0 },
+{ name: "Timmins, Ontario, Canada", lon: -81.3305, lat: 48.4758, stop: 0 },
+{ name: "Peawanuck, Ontario, Canada", lon: -85.1667, lat: 54.9833, stop: 0 },
+{ name: "Thunder Bay, Ontario, Canada", lon: -89.2477, lat: 48.3809, stop: 0 },
+{ name: "Midland, Michigan, United States", lon: -84.2472, lat: 43.6156, stop: 0 },
+{ name: "Kalamazoo, Michigan, United States", lon: -85.5872, lat: 42.2917, stop: 0 },
+{ name: "Erie, Pennsylvania, United States", lon: -80.0851, lat: 42.1292, stop: 0 },
+{ name: "Cleveland, Ohio, United States", lon: -81.6944, lat: 41.4993, stop: 0 },
+{ name: "Columbus, Ohio, United States", lon: -82.9988, lat: 39.9612, stop: 0 },
+{ name: "Charleston, West Virginia, United States", lon: -81.6326, lat: 38.3498, stop: 0 },
+{ name: "Indianapolis, Indiana, United States", lon: -86.1581, lat: 39.7684, stop: 0 },
+{ name: "Lexington, Kentucky, United States", lon: -84.5037, lat: 38.0406, stop: 0 },
+{ name: "Loretto, Tennessee, United States", lon: -87.4397, lat: 35.0773, stop: 0 },
+{ name: "Chattanooga, Tennessee, United States", lon: -85.3097, lat: 35.0456, stop: 0 },
+{ name: "Montgomery, Alabama, United States", lon: -86.3000, lat: 32.3668, stop: 0 },
+{ name: "Headland, Alabama, United States", lon: -85.3422, lat: 31.3513, stop: 0 },
+{ name: "Pensacola, Florida, United States", lon: -87.2169, lat: 30.4213, stop: 0 },
+{ name: "Cancun, Mexico", lon: -86.8515, lat: 21.1619, stop: 0 },
+{ name: "Belize City, Belize", lon: -88.1962, lat: 17.5046, stop: 0 },
+{ name: "Tegucigalpa, Honduras", lon: -87.2068, lat: 14.0723, stop: 0 },
+{ name: "San Miguel, El Salvador", lon: -88.1833, lat: 13.4833, stop: 0 },
+{ name: "Managua, Nicaragua", lon: -86.2514, lat: 12.1140, stop: 0 },
+{ name: "Limon, Costa Rica", lon: -83.0360, lat: 9.9907, stop: 0 },
+{ name: "Panama City, Panama", lon: -79.5199, lat: 8.9824, stop: 0 },
+{ name: "Galapagos National Park, Ecuador", lon: -90.5000, lat: -0.6000, stop: 0 },
+{ name: "Guatemala, Guatemala", lon: -90.5069, lat: 14.6349, stop: 0 },
+{ name: "Ciudad Frontera, Mexico", lon: -101.4500, lat: 26.9333, stop: 0 },
+{ name: "New Orleans, Louisiana, United States", lon: -90.0715, lat: 29.9511, stop: 0 },
+{ name: "Lake Charles, Louisiana, United States", lon: -93.2174, lat: 30.2266, stop: 0 },
+{ name: "Tupelo, Mississippi, United States", lon: -88.7034, lat: 34.2576, stop: 0 },
+{ name: "Shreveport, Louisiana, United States", lon: -93.7502, lat: 32.5252, stop: 0 },
+{ name: "Eureka Springs, Arkansas, United States", lon: -93.7371, lat: 36.4012, stop: 0 },
+{ name: "St Louis, Missouri, United States", lon: -90.1994, lat: 38.6270, stop: 0 },
+{ name: "Overland Park, Kansas, United States", lon: -94.6708, lat: 38.9822, stop: 0 },
+{ name: "Peoria, Illinois, United States", lon: -89.5890, lat: 40.6936, stop: 0 },
+{ name: "Des Moines, Iowa, United States", lon: -93.6091, lat: 41.5868, stop: 0 },
+{ name: "Munster, Indiana, United States", lon: -87.5125, lat: 41.5645, stop: 0 },
+{ name: "Cedar Rapids, Iowa, United States", lon: -91.6656, lat: 41.9779, stop: 0 },
+{ name: "New Glarus, Wisconsin, United States", lon: -89.6340, lat: 42.8147, stop: 0 },
+{ name: "Port Washington, Wisconsin, United States", lon: -87.8756, lat: 43.3872, stop: 0 },
+{ name: "Waukesha, Wisconsin, United States", lon: -88.2315, lat: 43.0117, stop: 0 },
+{ name: "Chicago, Illinois, United States", lon: -87.6298, lat: 41.8781, stop: 0 },
+{ name: "Amherst, Wisconsin, United States", lon: -89.2846, lat: 44.4508, stop: 0 },
+{ name: "Brooklyn Center, Minnesota, United States", lon: -93.3327, lat: 45.0761, stop: 0 },
+{ name: "St Cloud, Minnesota, United States", lon: -94.1632, lat: 45.5579, stop: 0 },
+{ name: "Winnipeg, Manitoba, Canada", lon: -97.1384, lat: 49.8951, stop: 0 },
+{ name: "Sand Lakes Provincial Park, Manitoba, Canada", lon: -96.0000, lat: 50.5000, stop: 0 },
+{ name: "Prince Albert, Saskatchewan, Canada", lon: -105.7531, lat: 53.2033, stop: 0 },
+{ name: "Moose Jaw, Saskatchewan, Canada", lon: -105.5344, lat: 50.3933, stop: 0 },
+{ name: "Minot, North Dakota, United States", lon: -101.2963, lat: 48.2325, stop: 0 },
+{ name: "Rapid City, South Dakota, United States", lon: -103.2310, lat: 44.0805, stop: 0 },
+{ name: "Watertown, South Dakota, United States", lon: -97.0864, lat: 44.8994, stop: 0 },
+{ name: "Rockwell City, Iowa, United States", lon: -94.6330, lat: 42.3958, stop: 0 },
+{ name: "Pine Bluffs, Wyoming, United States", lon: -104.0691, lat: 41.1819, stop: 0 },
+{ name: "Holyoke, Colorado, United States", lon: -102.3021, lat: 40.5844, stop: 0 },
+{ name: "La Vista, Nebraska, United States", lon: -96.0311, lat: 41.1839, stop: 0 },
+{ name: "Goodland, Kansas, United States", lon: -101.7102, lat: 39.3508, stop: 0 },
+{ name: "Wichita, Kansas, United States", lon: -97.3301, lat: 37.6872, stop: 0 },
+{ name: "Tulsa, Oklahoma, United States", lon: -95.9928, lat: 36.1540, stop: 0 },
+{ name: "Amarillo, Texas, United States", lon: -101.8313, lat: 35.2220, stop: 0 },
+{ name: "Post, Texas, United States", lon: -101.3788, lat: 33.1912, stop: 0 },
+  { name: "Dallas, Texas, United States", lon: -96.7970, lat: 32.7767, stop: 0 },
+{ name: "Houston, Texas, United States", lon: -95.3698, lat: 29.7604, stop: 0 },
+{ name: "San Marcos, Texas, United States", lon: -97.9414, lat: 29.8833, stop: 0 },
+{ name: "Kingsville, Texas, United States", lon: -97.8561, lat: 27.5159, stop: 0 },
+{ name: "Monterrey, Mexico", lon: -100.3161, lat: 25.6866, stop: 0 },
+{ name: "Guadalajara, Mexico", lon: -103.3496, lat: 20.6597, stop: 0 },
+{ name: "Uruapan, Mexico", lon: -102.0620, lat: 19.4208, stop: 0 },
+{ name: "Acapulco, Mexico", lon: -99.8237, lat: 16.8531, stop: 0 },
+{ name: "Mexico City, Mexico", lon: -99.1332, lat: 19.4326, stop: 0 },
+{ name: "Torreon, Mexico", lon: -103.4068, lat: 25.5428, stop: 0 },
+{ name: "Chihuahua, Mexico", lon: -106.0691, lat: 28.6320, stop: 0 },
+{ name: "El Paso, Texas, United States", lon: -106.4850, lat: 31.7619, stop: 0 },
+{ name: "Santa Fe, New Mexico, United States", lon: -105.9378, lat: 35.6870, stop: 0 },
+{ name: "Durango, Colorado, United States", lon: -107.8801, lat: 37.2753, stop: 0 },
+{ name: "Colorado Springs, Colorado, United States", lon: -104.8214, lat: 38.8339, stop: 0 },
+{ name: "Estes Park, Colorado, United States", lon: -105.5217, lat: 40.3772, stop: 0 },
+{ name: "Moab, Utah, United States", lon: -109.5498, lat: 38.5733, stop: 0 },
+{ name: "Jackson, Wyoming, United States", lon: -110.7624, lat: 43.4799, stop: 0 },
+{ name: "Billings, Montana, United States", lon: -108.5007, lat: 45.7833, stop: 0 },
+{ name: "Great Falls, Montana, United States", lon: -111.3008, lat: 47.5053, stop: 0 },
+{ name: "Calgary, Alberta, Canada", lon: -114.0719, lat: 51.0447, stop: 0 },
+{ name: "Edmonton, Alberta, Canada", lon: -113.4938, lat: 53.5461, stop: 0 },
+{ name: "Fort McMurray, Alberta, Canada", lon: -111.3803, lat: 56.7268, stop: 0 },
+{ name: "Cold Lake, Alberta, Canada", lon: -110.1825, lat: 54.4642, stop: 0 },
+{ name: "Yellowknife, Northwest Territories, Canada", lon: -114.3718, lat: 62.4540, stop: 0 },
+{ name: "Tuktut Nogait National Park, Northwest Territories, Canada", lon: -121.7000, lat: 68.8000, stop: 0 },
+{ name: "Deline, Northwest Territories, Canada", lon: -123.4220, lat: 65.1910, stop: 0 },
+{ name: "Fort St John, British Columbia, Canada", lon: -120.8460, lat: 56.2465, stop: 0 },
+{ name: "Cranbrook, British Columbia, Canada", lon: -115.7694, lat: 49.5129, stop: 0 },
+{ name: "Missoula, Montana, United States", lon: -113.9966, lat: 46.8721, stop: 0 },
+{ name: "Coeur d’Alene, Idaho, United States", lon: -116.7805, lat: 47.6777, stop: 0 },
+{ name: "Ogden, Utah, United States", lon: -111.9738, lat: 41.2230, stop: 0 },
+{ name: "Flagstaff, Arizona, United States", lon: -111.6513, lat: 35.1983, stop: 0 },
+{ name: "Goodyear, Arizona, United States", lon: -112.3577, lat: 33.4353, stop: 0 },
+{ name: "Farmington, New Mexico, United States", lon: -108.2187, lat: 36.7281, stop: 0 },
+{ name: "Albuquerque, New Mexico, United States", lon: -106.6504, lat: 35.0844, stop: 0 },
+{ name: "Tucson, Arizona, United States", lon: -110.9747, lat: 32.2226, stop: 0 },
+{ name: "Cabo San Lucas, Mexico", lon: -109.9167, lat: 22.8905, stop: 0 },
+{ name: "Ensenada, Mexico", lon: -116.6062, lat: 31.8667, stop: 0 },
+{ name: "San Diego, California, United States", lon: -117.1611, lat: 32.7157, stop: 0 },
+{ name: "29 Palms, California, United States", lon: -116.0542, lat: 34.1356, stop: 0 },
+{ name: "Moreno Valley, California, United States", lon: -117.2297, lat: 33.9425, stop: 0 },
+{ name: "Anaheim, California, United States", lon: -117.9145, lat: 33.8366, stop: 0 },
+{ name: "Las Vegas, Nevada, United States", lon: -115.1398, lat: 36.1699, stop: 0 },
+{ name: "Fresno, California, United States", lon: -119.7871, lat: 36.7378, stop: 0 },
+{ name: "San Francisco, California, United States", lon: -122.4194, lat: 37.7749, stop: 0 },
+{ name: "Elko, Nevada, United States", lon: -115.7631, lat: 40.8324, stop: 0 },
+{ name: "Boise, Idaho, United States", lon: -116.2023, lat: 43.6150, stop: 0 },
+{ name: "Bend, Oregon, United States", lon: -121.3153, lat: 44.0582, stop: 0 },
+{ name: "Tillamook, Oregon, United States", lon: -123.8454, lat: 45.4562, stop: 0 },
+{ name: "Portland, Oregon, United States", lon: -122.6765, lat: 45.5152, stop: 0 },
+{ name: "Tacoma, Washington, United States", lon: -122.4443, lat: 47.2529, stop: 0 },
+{ name: "Seattle, Washington, United States", lon: -122.3321, lat: 47.6062, stop: 0 },
+{ name: "Victoria, British Columbia, Canada", lon: -123.3656, lat: 48.4284, stop: 0 },
+{ name: "Everett, Washington, United States", lon: -122.2021, lat: 47.9790, stop: 0 },
+{ name: "Vancouver, British Columbia, Canada", lon: -123.1207, lat: 49.2827, stop: 0 },
+{ name: "Merritt, British Columbia, Canada", lon: -120.7862, lat: 50.1112, stop: 0 },
+{ name: "Comox, British Columbia, Canada", lon: -124.9361, lat: 49.6735, stop: 0 },
+{ name: "Kitimat, British Columbia, Canada", lon: -128.6534, lat: 54.0524, stop: 0 },
+{ name: "Juneau, Alaska, United States", lon: -134.4197, lat: 58.3019, stop: 0 },
+{ name: "Fairbanks, Alaska, United States", lon: -147.7164, lat: 64.8378, stop: 0 },
+{ name: "Anchorage, Alaska, United States", lon: -149.9003, lat: 61.2181, stop: 0 },
+{ name: "Nome, Alaska, United States", lon: -165.4064, lat: 64.5011, stop: 0 },
+{ name: "Kodiak, Alaska, United States", lon: -152.4072, lat: 57.7900, stop: 0 },
+{ name: "Princeville, Kauai, Hawaii, United States", lon: -159.4890, lat: 22.2170, stop: 0 },
+{ name: "Honolulu, Hawaii, United States", lon: -157.8583, lat: 21.3099, stop: 0 },
+{ name: "Kula, Maui, Hawaii, United States", lon: -156.3267, lat: 20.7900, stop: 0 },
+{ name: "Hilo, Hawaii, United States", lon: -155.0894, lat: 19.7297, stop: 0 },
+{ name: "Palmyra Atoll, U.S. Minor Outlying Islands", lon: -162.0780, lat: 5.8885, stop: 0 },
+{ name: "Midway Atoll, U.S. Minor Outlying Islands", lon: -177.3760, lat: 28.2072, stop: 0 },
+  { name: "North Pole, Arctic", lon: -135, lat: 90, stop: 0 },
+  
+];
+
+/* =====================================
+   🧮 Timing
+===================================== */
+const totalSeconds =
+  Cesium.JulianDate.secondsDifference(santaEnd, santaStart);
+
+const totalStopSeconds =
+  cities.reduce((s, c) => s + c.stop, 0);
+
+const travelPerLeg =
+  (totalSeconds - totalStopSeconds) / (cities.length - 1);
+
+
+
+/* =====================================
+   📍 Controlled smooth movement path
+===================================== */
+
+const position = new Cesium.SampledPositionProperty();
+let t = santaStart.clone();
+const arcSamples = 120;
+
+const routePoints = cities.map(city =>
+  Cesium.Cartesian3.fromDegrees(city.lon, city.lat, 100000)
+);
+
+// Centripetal Catmull-Rom interpolation.
+// This reduces overshooting and unwanted loops.
+function smoothRoutePoint(p0, p1, p2, p3, f) {
+
+  const distance = (a, b) =>
+    Math.max(Cesium.Cartesian3.distance(a, b), 0.001);
+
+  const t0 = 0;
+  const t1 = t0 + Math.sqrt(distance(p0, p1));
+  const t2 = t1 + Math.sqrt(distance(p1, p2));
+  const t3 = t2 + Math.sqrt(distance(p2, p3));
+
+  const current = t1 + f * (t2 - t1);
+
+  function interpolate(a, b, ta, tb) {
+    return Cesium.Cartesian3.lerp(
+      a,
+      b,
+      (current - ta) / (tb - ta),
+      new Cesium.Cartesian3()
+    );
+  }
+
+  const a1 = interpolate(p0, p1, t0, t1);
+  const a2 = interpolate(p1, p2, t1, t2);
+  const a3 = interpolate(p2, p3, t2, t3);
+
+  const b1 = Cesium.Cartesian3.lerp(
+    a1, a2,
+    (current - t0) / (t2 - t0),
+    new Cesium.Cartesian3()
+  );
+
+  const b2 = Cesium.Cartesian3.lerp(
+    a2, a3,
+    (current - t1) / (t3 - t1),
+    new Cesium.Cartesian3()
+  );
+
+  const result = Cesium.Cartesian3.lerp(
+    b1, b2,
+    (current - t1) / (t2 - t1),
+    new Cesium.Cartesian3()
+  );
+
+  // Project onto Earth's surface, then restore flight altitude.
+  const surfacePoint =
+    Cesium.Ellipsoid.WGS84.scaleToGeodeticSurface(result);
+
+  const cartographic =
+    Cesium.Cartographic.fromCartesian(surfacePoint);
+
+  return Cesium.Cartesian3.fromRadians(
+    cartographic.longitude,
+    cartographic.latitude,
+    100000
+  );
+}
+
+cities.forEach((city, i) => {
+
+  city.arrival = t.clone();
+
+  const p1 = routePoints[i];
+
+  // Exact city position at arrival.
+  position.addSample(city.arrival, p1);
+
+  t = Cesium.JulianDate.addSeconds(
+    t, city.stop, new Cesium.JulianDate()
+  );
+
+  city.departure = t.clone();
+
+  // Exact city position throughout the stop.
+  position.addSample(city.departure, p1);
+
+  if (i < cities.length - 1) {
+
+    const p2 = routePoints[i + 1];
+
+    // Extrapolate the endpoints to avoid duplicate spline points.
+    const p0 = i === 0
+      ? Cesium.Cartesian3.subtract(
+          Cesium.Cartesian3.multiplyByScalar(
+            p1, 2, new Cesium.Cartesian3()
+          ),
+          p2,
+          new Cesium.Cartesian3()
+        )
+      : routePoints[i - 1];
+
+    const p3 = i + 2 >= cities.length
+      ? Cesium.Cartesian3.subtract(
+          Cesium.Cartesian3.multiplyByScalar(
+            p2, 2, new Cesium.Cartesian3()
+          ),
+          p1,
+          new Cesium.Cartesian3()
+        )
+      : routePoints[i + 2];
+
+    for (let j = 1; j <= arcSamples; j++) {
+
+      const f = j / arcSamples;
+
+      const curvedPoint = smoothRoutePoint(
+        p0, p1, p2, p3, f
+      );
+
+      const tt = Cesium.JulianDate.addSeconds(
+        city.departure,
+        travelPerLeg * f,
+        new Cesium.JulianDate()
+      );
+
+      position.addSample(tt, curvedPoint);
+    }
+
+    t = Cesium.JulianDate.addSeconds(
+      t, travelPerLeg, new Cesium.JulianDate()
+    );
+  }
+});
+
+  // Smooth the movement between route samples.
+position.setInterpolationOptions({
+  interpolationDegree: 3,
+  interpolationAlgorithm: Cesium.HermitePolynomialApproximation
+});
+
+  /* =====================================
+   ✈️ Pre-calculated smooth banking
+===================================== */
+
+const bankProperty = new Cesium.SampledProperty(Number);
+const rawBankSamples = [];
+
+const bankStep = 2;
+const bankLookAhead = 20;
+const totalDuration =
+  Cesium.JulianDate.secondsDifference(santaEnd, santaStart);
+
+// Calculate the turn angle every 2 seconds.
+for (
+  let seconds = bankLookAhead;
+  seconds <= totalDuration - bankLookAhead;
+  seconds += bankStep
+) {
+  const sampleTime = Cesium.JulianDate.addSeconds(
+    santaStart, seconds, new Cesium.JulianDate()
+  );
+
+  const beforeTime = Cesium.JulianDate.addSeconds(
+    sampleTime, -bankLookAhead, new Cesium.JulianDate()
+  );
+
+  const afterTime = Cesium.JulianDate.addSeconds(
+    sampleTime, bankLookAhead, new Cesium.JulianDate()
+  );
+
+  const beforePosition = position.getValue(beforeTime);
+  const middlePosition = position.getValue(sampleTime);
+  const afterPosition = position.getValue(afterTime);
+
+  let bankAngle = 0;
+
+  if (beforePosition && middlePosition && afterPosition) {
+    const before = Cesium.Cartographic.fromCartesian(beforePosition);
+    const middle = Cesium.Cartographic.fromCartesian(middlePosition);
+    const after = Cesium.Cartographic.fromCartesian(afterPosition);
+
+    const firstLeg = new Cesium.EllipsoidGeodesic(before, middle);
+    const secondLeg = new Cesium.EllipsoidGeodesic(middle, after);
+
+    const headingChange = Math.atan2(
+      Math.sin(secondLeg.startHeading - firstLeg.endHeading),
+      Math.cos(secondLeg.startHeading - firstLeg.endHeading)
+    );
+
+    const turnStrength = Cesium.Math.clamp(
+      Math.abs(headingChange) / 0.35,
+      0,
+      1
+    );
+
+    const easedStrength =
+      turnStrength * turnStrength * (3 - 2 * turnStrength);
+
+    bankAngle =
+      Math.sign(headingChange) *
+      Cesium.Math.toRadians(22) *
+      easedStrength;
+  }
+
+  rawBankSamples.push({
+    time: sampleTime,
+    angle: bankAngle
+  });
+}
+
+// Add a gentle fade at the beginning and end.
+bankProperty.addSample(santaStart, 0);
+
+// Smooth the calculated angles using nearby samples.
+for (let i = 0; i < rawBankSamples.length; i++) {
+  let weightedTotal = 0;
+  let totalWeight = 0;
+
+  for (let offset = -4; offset <= 4; offset++) {
+    const index = i + offset;
+
+    if (index >= 0 && index < rawBankSamples.length) {
+      const weight = 5 - Math.abs(offset);
+
+      weightedTotal += rawBankSamples[index].angle * weight;
+      totalWeight += weight;
+    }
+  }
+
+  const smoothedAngle = weightedTotal / totalWeight;
+
+  bankProperty.addSample(
+    rawBankSamples[i].time,
+    smoothedAngle
+  );
+}
+
+bankProperty.addSample(santaEnd, 0);
+
+
+  
+
+/* =====================================
+   🎅 Santa entity
+===================================== */
+
+
+const velocityOrientation =
+  new Cesium.VelocityOrientationProperty(position);
+
+const santa = viewer.entities.add({
+  availability: new Cesium.TimeIntervalCollection([
+    new Cesium.TimeInterval({
+      start: santaStart,
+      stop: santaEnd
+    })
+  ]),
+
+  position: position,
+
+
+  
+
+orientation: new Cesium.CallbackProperty((time, result) => {
+
+  const rotation = velocityOrientation.getValue(time);
+
+  if (!rotation) {
+    return undefined;
+  }
+
+  const correction = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_Z,
+    Cesium.Math.toRadians(270)
+  );
+
+  // Read the pre-calculated banking angle.
+  const bankAngle = bankProperty.getValue(time) || 0;
+
+  const correctedRotation = Cesium.Quaternion.multiply(
+    rotation,
+    correction,
+    new Cesium.Quaternion()
+  );
+
+  const bank = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_Y,
+    bankAngle
+  );
+
+  // Gentle nose-up and nose-down rocking.
+  const elapsed = Cesium.JulianDate.secondsDifference(
+    time,
+    santaStart
+  );
+
+  const rockingAngle =
+    Cesium.Math.toRadians(1.5) *
+    Math.sin((elapsed / 5.0) * Math.PI * 2);
+
+  const rocking = Cesium.Quaternion.fromAxisAngle(
+    Cesium.Cartesian3.UNIT_X,
+    rockingAngle
+  );
+
+  // Combine normal orientation, banking and rocking.
+  const bankedRotation = Cesium.Quaternion.multiply(
+    correctedRotation,
+    bank,
+    new Cesium.Quaternion()
+  );
+
+  return Cesium.Quaternion.multiply(
+    bankedRotation,
+    rocking,
+    result || new Cesium.Quaternion()
+  );
+
+}, false),
+
+
+
+  model: {
+    uri: "./santa_reindeer_gallop_v4.glb",
+    scale: 100,
+    minimumPixelSize: 64,
+    maximumScale: 20000,
+    runAnimations: true
+  },
+
+  path: {
+    show: false
+  }
+});
+
+/* =====================================
+   🎥 Camera follows behind Santa
+===================================== */
+
+// Camera position relative to the sleigh:
+// X = behind, Z = above.
+const cameraOffset = new Cesium.Cartesian3(
+  0,
+  -800,
+  140
+);
+
+function followSantaCamera(scene, time) {
+
+  const santaPosition = santa.position.getValue(time);
+  const santaOrientation = santa.orientation.getValue(time);
+
+  if (!santaPosition || !santaOrientation) {
+    return;
+  }
+
+  // Build a moving reference frame using Santa's
+  // actual position and orientation.
+  const rotation = Cesium.Matrix3.fromQuaternion(
+    santaOrientation,
+    new Cesium.Matrix3()
+  );
+
+  const cameraTransform = Cesium.Matrix4.fromRotationTranslation(
+    rotation,
+    santaPosition,
+    new Cesium.Matrix4()
+  );
+
+  // Place the camera behind and above the sleigh.
+  viewer.camera.lookAtTransform(
+    cameraTransform,
+    cameraOffset
+  );
+}
+
+// Start following automatically.
+let followingSanta = true;
+
+viewer.scene.preUpdate.addEventListener(followSantaCamera);
+
+document.getElementById("zoomSanta").innerText =
+  "📍 Stop Following";
+
+
+/* =====================================
+   📌 Visited markers
+===================================== */
+const visitedMarkers = [];
+
+/* =====================================
+   📢 Status + Countdown
+===================================== */
+const info = document.getElementById("info");
+
+function formatCountdown(seconds) {
+  seconds = Math.max(0, Math.floor(seconds));
+  const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
+  const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+  const s = String(seconds % 60).padStart(2, "0");
+  return `${h}:${m}:${s}`;
+}
+
+viewer.clock.startTime = santaStart.clone();
+viewer.clock.stopTime = santaEnd.clone();
+viewer.clock.clockRange = Cesium.ClockRange.CLAMPED;
+viewer.clock.clockStep = Cesium.ClockStep.SYSTEM_CLOCK;
+
+
+const totalGiftsDelivered = 8283851939;
+
+const totalJourneySeconds =
+  Cesium.JulianDate.secondsDifference(santaEnd, santaStart);
+
+viewer.clock.onTick.addEventListener(clock => {
+  const now = clock.currentTime;
+
+  const elapsedSeconds = Cesium.Math.clamp(
+    Cesium.JulianDate.secondsDifference(now, santaStart),
+    0,
+    totalJourneySeconds
+  );
+
+  const giftsDelivered = Math.floor(
+    (elapsedSeconds / totalJourneySeconds) * totalGiftsDelivered
+  );
+
+  const giftsText = giftsDelivered.toLocaleString("en-US");
+
+  if (Cesium.JulianDate.lessThan(now, santaStart)) {
+    info.innerHTML = `
+      🎅 Preparing for departure…<br><br>
+      🎁 Gifts Delivered: <strong>0</strong>
+    `;
+    return;
+  }
+
+  if (!Cesium.JulianDate.lessThan(now, santaEnd)) {
+    info.innerHTML = `
+      🎄 Santa has completed deliveries!<br><br>
+      🎁 Gifts Delivered:
+      <strong>${totalGiftsDelivered.toLocaleString("en-US")}</strong>
+    `;
+    return;
+  }
+
+  for (let i = 0; i < cities.length - 1; i++) {
+    if (
+      Cesium.JulianDate.lessThanOrEquals(cities[i].arrival, now) &&
+      Cesium.JulianDate.greaterThan(cities[i + 1].arrival, now)
+    ) {
+      const currentCity = cities[i];
+      const next = cities[i + 1];
+
+      const seconds =
+        Cesium.JulianDate.secondsDifference(next.arrival, now);
+
+      info.innerHTML = `
+        🎅 Last Seen<br>
+        <strong>${currentCity.name}</strong><br><br>
+        🎯 Heading For: <strong>${next.name}</strong><br>
+        ⏳ Arrival in: <strong>${formatCountdown(seconds)}</strong><br><br>
+        🎁 Gifts Delivered:<br>
+        <strong>${giftsText}</strong>
+      `;
+
+      // Add visited marker if not already added
+      if (!visitedMarkers[i]) {
+        visitedMarkers[i] = viewer.entities.add({
+          name: currentCity.name,
+          position: Cesium.Cartesian3.fromDegrees(
+            currentCity.lon,
+            currentCity.lat,
+            0
+          ),
+          point: {
+            pixelSize: 12,
+            color: Cesium.Color.GREEN,
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2
+          }
+        });
+      }
+
+      break;
+    }
+  }
+});
+
+
+/* =====================================
+   🎥 Zoom button
+===================================== */
+
+document.getElementById("zoomSanta").onclick = () => {
+
+  if (followingSanta) {
+
+    viewer.scene.preUpdate.removeEventListener(
+      followSantaCamera
+    );
+
+    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+
+    followingSanta = false;
+
+    document.getElementById("zoomSanta").innerText =
+      "🎅 Zoom to Santa";
+
+  } else {
+
+    followingSanta = true;
+
+    viewer.scene.preUpdate.addEventListener(
+      followSantaCamera
+    );
+
+    document.getElementById("zoomSanta").innerText =
+      "📍 Stop Following";
+  }
+};
+
+/* =====================================
+   🎥 Initial camera
+===================================== */
+</script>
+
+</body>
+</html>
