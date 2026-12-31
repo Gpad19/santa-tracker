@@ -80,8 +80,18 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
   shouldAnimate: true
 });
 
+// Disable manual camera movement
+const controller =
+    viewer.scene.screenSpaceCameraController;
+
+controller.enableRotate = false;
+controller.enableTranslate = false;
+controller.enableZoom = false;
+controller.enableTilt = false;
+controller.enableLook = false;
+
 // Disable atmospheric glow completely
-viewer.scene.skyAtmosphere.show = false;
+viewer.scene.skyAtmosphere.show = true;
 viewer.scene.globe.showGroundAtmosphere = false;
 
 // Disable HDR / bloom glow
