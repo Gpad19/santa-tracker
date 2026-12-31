@@ -1036,14 +1036,12 @@ orientation: new Cesium.CallbackProperty((time, result) => {
    🎥 Camera follows Santa with free orbit
 ===================================== */
 
-// Initial camera position behind and above Santa
 const cameraOffset = new Cesium.Cartesian3(
   0,
   -775,
   130
 );
 
-// Get Santa's moving position and orientation
 function getSantaCameraTransform(time) {
 
   const santaPosition = santa.position.getValue(time);
@@ -1065,7 +1063,7 @@ function getSantaCameraTransform(time) {
   );
 }
 
-// Position the camera behind Santa when starting
+// Set the initial camera position behind Santa.
 function zoomCameraToSanta(time) {
 
   const cameraTransform = getSantaCameraTransform(time);
@@ -1080,9 +1078,8 @@ function zoomCameraToSanta(time) {
   );
 }
 
-// Keep the camera attached to Santa's moving reference frame.
-// IMPORTANT: Do not supply cameraOffset here.
-// This allows the user to change the camera angle and zoom.
+// Follow Santa while preserving the user's camera
+// position and viewing angle within the moving frame.
 function followSantaCamera(scene, time) {
 
   const cameraTransform = getSantaCameraTransform(time);
@@ -1094,7 +1091,6 @@ function followSantaCamera(scene, time) {
   viewer.camera.lookAtTransform(cameraTransform);
 }
 
-// Start following automatically
 let followingSanta = true;
 
 zoomCameraToSanta(viewer.clock.currentTime);
@@ -1220,12 +1216,10 @@ document.getElementById("zoomSanta").onclick = () => {
 
   if (followingSanta) {
 
-    // Stop following Santa
     viewer.scene.preUpdate.removeEventListener(
       followSantaCamera
     );
 
-    // Return camera to normal world coordinates
     viewer.camera.lookAtTransform(
       Cesium.Matrix4.IDENTITY
     );
@@ -1237,10 +1231,8 @@ document.getElementById("zoomSanta").onclick = () => {
 
   } else {
 
-    // Return camera behind the moving sleigh
     zoomCameraToSanta(viewer.clock.currentTime);
 
-    // Resume following Santa
     viewer.scene.preUpdate.addEventListener(
       followSantaCamera
     );
