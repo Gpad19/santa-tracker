@@ -55,26 +55,6 @@
     #zoomSanta:hover {
       background: rgba(255, 0, 0, 1);
     }
-
-    #santaCameraAngles {
-  position: absolute;
-  top: 340px;
-  left: 12px;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-#santaCameraAngles button {
-  padding: 10px 14px;
-  border: none;
-  border-radius: 9px;
-  background: rgba(0, 90, 180, 0.9);
-  color: white;
-  font-size: 14px;
-  font-weight: 600;
-}
   </style>
 </head>
 
@@ -83,12 +63,6 @@
 <div id="cesiumContainer"></div>
 <div id="info">🎅 Preparing for departure…</div>
 <button id="zoomSanta">🎅 Zoom to Santa</button>
-<div id="santaCameraAngles">
-  <button onclick="setCameraAngle('behind')">Behind</button>
-  <button onclick="setCameraAngle('side')">Side</button>
-  <button onclick="setCameraAngle('front')">Front</button>
-  <button onclick="setCameraAngle('above')">Above</button>
-</div>
 
 <script>
 /* =====================================
@@ -1040,10 +1014,10 @@ orientation: new Cesium.CallbackProperty((time, result) => {
 
 // Camera position relative to the sleigh:
 // X = behind, Z = above.
-let cameraOffset = new Cesium.Cartesian3(
+const cameraOffset = new Cesium.Cartesian3(
   0,
-  -800,
-  140
+  -700,
+  120
 );
 
 function followSantaCamera(scene, time) {
@@ -1082,41 +1056,6 @@ viewer.scene.preUpdate.addEventListener(followSantaCamera);
 
 document.getElementById("zoomSanta").innerText =
   "📍 Stop Following";
-
-  /* =====================================
-   🎥 Camera angle presets
-===================================== */
-
-function setCameraAngle(angle) {
-
-  switch (angle) {
-
-    case "behind":
-      cameraOffset.x = 0;
-      cameraOffset.y = -800;
-      cameraOffset.z = 140;
-      break;
-
-    case "side":
-      cameraOffset.x = 3000;
-      cameraOffset.y = -800;
-      cameraOffset.z = 500;
-      break;
-
-    case "front":
-      cameraOffset.x = 0;
-      cameraOffset.y = -200;
-      cameraOffset.z = 100;
-      break;
-
-  case "above":
-  cameraOffset.x = 0;
-  cameraOffset.y = 0;
-  cameraOffset.z = 5000;
-  break;
-      
-  }
-}
 
 
 /* =====================================
