@@ -1009,53 +1009,23 @@ orientation: new Cesium.CallbackProperty((time, result) => {
 });
 
 /* =====================================
-   🎥 Camera follows behind Santa
+   🎥 Camera follows Santa
 ===================================== */
 
-// Camera position relative to the sleigh:
-// X = behind, Z = above.
-const cameraOffset = new Cesium.Cartesian3(
-  0,
-  -800,
-  140
-);
+// Keep the camera attached to Santa, while allowing
+// the viewer to orbit around the sleigh.
+viewer.trackedEntity = santa;
 
-function followSantaCamera(scene, time) {
+let cameraLocked = false;
 
-  const santaPosition = santa.position.getValue(time);
-  const santaOrientation = santa.orientation.getValue(time);
+const cameraController =
+  viewer.scene.screenSpaceCameraController;
 
-  if (!santaPosition || !santaOrientation) {
-    return;
-  }
+cameraController.enableRotate = true;
 
-  // Build a moving reference frame using Santa's
-  // actual position and orientation.
-  const rotation = Cesium.Matrix3.fromQuaternion(
-    santaOrientation,
-    new Cesium.Matrix3()
-  );
-
-  const cameraTransform = Cesium.Matrix4.fromRotationTranslation(
-    rotation,
-    santaPosition,
-    new Cesium.Matrix4()
-  );
-
-  // Place the camera behind and above the sleigh.
-  viewer.camera.lookAtTransform(
-    cameraTransform,
-    cameraOffset
-  );
-}
-
-// Start following automatically.
-let followingSanta = true;
-
-viewer.scene.preUpdate.addEventListener(followSantaCamera);
-
-document.getElementById("zoomSanta").innerText =
-  "📍 Stop Following";
+// Start with the camera unlocked.
+document.getElementById("lockCamera").innerText =
+  "🔓 Lock Camera";
 
 
 /* =====================================
@@ -1192,7 +1162,24 @@ document.getElementById("zoomSanta").onclick = () => {
 
     document.getElementById("zoomSanta").innerText =
       "📍 Stop Following";
+
+    <button id="lockCamera">🔓 Lock Camera</button>
   }
+};
+
+  /* =====================================
+   🔒 Lock Camera button
+===================================== */
+
+document.getElementById("lockCamera").onclick = () => {
+
+  cameraLocked = !cameraLocked;
+
+  viewer.scene.screenSpaceCameraController.enableRotate =
+    !cameraLocked;
+
+  document.getElementById("lockCamera").innerText =
+    cameraLocked ? "🔒 Unlock Camera" : "🔓 Lock Camera";
 };
 
 /* =====================================
