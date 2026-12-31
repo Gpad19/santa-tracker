@@ -1098,7 +1098,7 @@ function setCameraAngle(angle) {
       break;
 
     case "side":
-      cameraOffset.x = 1000;
+      cameraOffset.x = -1000;
       cameraOffset.y = 0;
       cameraOffset.z = 250;
       break;
@@ -1109,11 +1109,12 @@ function setCameraAngle(angle) {
       cameraOffset.z = 0;
       break;
 
-    case "above":
-      cameraOffset.x = 0;
-      cameraOffset.y = -200;
-      cameraOffset.z = 1200;
-      break;
+  case "above":
+  cameraOffset.x = 0;
+  cameraOffset.y = -250;
+  cameraOffset.z = 650;
+  break;
+      
   }
 }
 
