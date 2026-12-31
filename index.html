@@ -1162,7 +1162,7 @@ viewer.clock.onTick.addEventListener(clock => {
 
 document.getElementById("zoomSanta").onclick = () => {
 
-  if (viewer.trackedEntity === cameraAnchor) {
+  if (viewer.trackedEntity) {
 
     // Stop following Santa.
     viewer.trackedEntity = undefined;
@@ -1172,8 +1172,18 @@ document.getElementById("zoomSanta").onclick = () => {
 
   } else {
 
-    // Resume following Santa.
+    // Follow Santa's position.
     viewer.trackedEntity = cameraAnchor;
+
+    // Set a comfortable viewing distance.
+    viewer.zoomTo(
+      cameraAnchor,
+      new Cesium.HeadingPitchRange(
+        0,
+        Cesium.Math.toRadians(-25),
+        500000
+      )
+    );
 
     document.getElementById("zoomSanta").innerText =
       "📍 Stop Following";
