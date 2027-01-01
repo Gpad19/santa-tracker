@@ -105,8 +105,8 @@ controller.enableTranslate = false;
 controller.inertiaSpin = 0.85;
 controller.inertiaZoom = 0.95;
 
-// Slow down the actual zoom speed
-controller.zoomFactor = 0.5;
+// Make touch zoom movements smaller and more controlled
+controller.maximumMovementRatio = 0.05;
 
 // Keep zoom limits
 controller.minimumZoomDistance = 30;
