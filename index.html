@@ -1062,8 +1062,7 @@ function getSantaCameraTransform(time) {
     new Cesium.Matrix3()
   );
 
-  // Move the camera's focal point slightly backwards
-  // towards the centre of the sleigh.
+  // Keep the camera focus centred towards the sleigh.
   const cameraFocusOffset = new Cesium.Cartesian3(
     0,
     -300,
@@ -1089,6 +1088,7 @@ function getSantaCameraTransform(time) {
   );
 }
 
+
 // Set the initial camera position behind Santa.
 function zoomCameraToSanta(time) {
 
@@ -1104,12 +1104,10 @@ function zoomCameraToSanta(time) {
   );
 }
 
+
 // Follow Santa while preserving the user's camera
 // position and viewing angle within the moving frame.
-let cameraHasStartedFollowing = false;
 function followSantaCamera(scene, time) {
-
-  function followSantaCamera(scene, time) {
 
   const cameraTransform = getSantaCameraTransform(time);
 
@@ -1117,8 +1115,7 @@ function followSantaCamera(scene, time) {
     return;
   }
 
-  // Preserve the camera's complete position and orientation
-  // relative to Santa, including orbit and zoom.
+  // Save the current orbit and zoom in Santa's local frame.
   const savedPosition = Cesium.Cartesian3.clone(
     viewer.camera.position
   );
@@ -1135,12 +1132,9 @@ function followSantaCamera(scene, time) {
     viewer.camera.right
   );
 
-  // Move the reference frame with Santa without
-  // resetting the camera's viewing direction.
+  // Move the camera frame with Santa, then restore the user's view.
   viewer.camera.lookAtTransform(cameraTransform);
 
-  // Restore the user's exact camera position and angle
-  // in the new moving reference frame.
   Cesium.Cartesian3.clone(
     savedPosition,
     viewer.camera.position
@@ -1161,6 +1155,10 @@ function followSantaCamera(scene, time) {
     viewer.camera.right
   );
 }
+
+
+// The tracker starts by following Santa.
+let followingSanta = true;
 
 zoomCameraToSanta(viewer.clock.currentTime);
 
@@ -1299,7 +1297,7 @@ document.getElementById("zoomSanta").onclick = () => {
       "🎅 Zoom to Santa";
 
   } else {
-cameraHasStartedFollowing = false;
+
     zoomCameraToSanta(viewer.clock.currentTime);
 
     viewer.scene.preUpdate.addEventListener(
