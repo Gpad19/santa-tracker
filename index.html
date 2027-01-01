@@ -105,12 +105,69 @@ controller.enableTranslate = false;
 controller.inertiaSpin = 0.85;
 controller.inertiaZoom = 0.95;
 
-// Make touch zoom movements smaller and more controlled
-controller.maximumMovementRatio = 0.05;
-
 // Keep zoom limits
 controller.minimumZoomDistance = 30;
 controller.maximumZoomDistance = 5000000;
+
+// Use a separate, gentler pinch-zoom handler.
+controller.zoomEventTypes = [
+  Cesium.CameraEventType.RIGHT_DRAG,
+  Cesium.CameraEventType.WHEEL
+];
+
+// Smooth pinch zoom
+let pendingPinchZoom = 0;
+
+const pinchZoomHandler =
+  new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+
+pinchZoomHandler.setInputAction(function (movement) {
+
+  const pinchChange =
+    movement.distance.endPosition.y -
+    movement.distance.startPosition.y;
+
+  const currentDistance =
+    Cesium.Cartesian3.magnitude(viewer.camera.position);
+
+  pendingPinchZoom +=
+    pinchChange * currentDistance * 0.002;
+
+}, Cesium.ScreenSpaceEventType.PINCH_MOVE);
+
+
+function applySmoothPinchZoom() {
+
+  if (Math.abs(pendingPinchZoom) < 0.01) {
+    pendingPinchZoom = 0;
+    return;
+  }
+
+  const zoomStep = pendingPinchZoom * 0.25;
+
+  pendingPinchZoom -= zoomStep;
+
+  const currentDistance =
+    Cesium.Cartesian3.magnitude(viewer.camera.position);
+
+  const targetDistance = Cesium.Math.clamp(
+    currentDistance - zoomStep,
+    controller.minimumZoomDistance,
+    controller.maximumZoomDistance
+  );
+
+  const actualZoom = currentDistance - targetDistance;
+
+  if (actualZoom > 0) {
+    viewer.camera.zoomIn(actualZoom);
+  } else if (actualZoom < 0) {
+    viewer.camera.zoomOut(-actualZoom);
+  }
+}
+
+viewer.scene.preUpdate.addEventListener(
+  applySmoothPinchZoom
+);
   
 
 // Disable atmospheric glow completely
