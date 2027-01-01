@@ -179,8 +179,8 @@ viewer.scene.preUpdate.addEventListener(
 );
   
 
-// Remove the blue atmospheric glow around Earth's edge
-viewer.scene.skyAtmosphere.show = true;
+// Completely remove the atmospheric glow around Earth
+viewer.scene.skyAtmosphere.show = false;
 viewer.scene.globe.showGroundAtmosphere = false;
 
 // Keep HDR and bloom disabled
