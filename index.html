@@ -206,6 +206,101 @@ viewer.scene.globe.enableLighting = false;
 
 viewer.scene.globe.showWaterEffect = true;
 
+
+// =====================================
+// NORAD-STYLE SNOW PARTICLES
+// =====================================
+
+const scene = viewer.scene;
+
+// Snow particle settings
+const radius = 100000.0;
+
+const startColor = Cesium.Color.WHITE.withAlpha(0.0);
+const endColor = Cesium.Color.WHITE.withAlpha(0.9);
+
+const minParticleSize = scene.drawingBufferWidth / 100.0;
+
+// Snow gravity
+const gravityScratch = new Cesium.Cartesian3();
+
+function snowParticleUpdateFunction(particle, dt) {
+    const position = particle.position;
+
+    Cesium.Cartesian3.normalize(position, gravityScratch);
+
+    const magnitude = Cesium.Math.randomBetween(-5500.0, -1500.0);
+
+    Cesium.Cartesian3.multiplyByScalar(
+        gravityScratch,
+        magnitude * dt,
+        gravityScratch
+    );
+
+    particle.velocity = Cesium.Cartesian3.add(
+        particle.velocity,
+        gravityScratch,
+        particle.velocity
+    );
+}
+
+// Snow particle properties
+const snowProperties = {
+    minimumSpeed: -2.0,
+    maximumSpeed: 2.0,
+    lifeTime: 15.0,
+
+    emitter: new Cesium.SphereEmitter(radius),
+
+    startScale: 1.0,
+    endScale: 0.0,
+
+    startColor: startColor,
+    endColor: endColor,
+
+    minimumWidth: minParticleSize,
+    minimumHeight: minParticleSize,
+
+    maximumWidth: minParticleSize * 2.0,
+    maximumHeight: minParticleSize * 2.0,
+
+    forces: [snowParticleUpdateFunction]
+};
+
+// Ordinary snow
+const snowSystem = scene.primitives.add(
+    new Cesium.ParticleSystem({
+        ...snowProperties,
+        modelMatrix: Cesium.Matrix4.IDENTITY,
+        emitterModelMatrix: new Cesium.Matrix4(),
+        image: 'https://cesium.com/blog/images/2017/12-20/snow_particle.png',
+        rate: 500.0
+    })
+);
+
+// Larger individual snowflakes
+const snowflakeSystem = scene.primitives.add(
+    new Cesium.ParticleSystem({
+        ...snowProperties,
+        modelMatrix: Cesium.Matrix4.IDENTITY,
+        emitterModelMatrix: new Cesium.Matrix4(),
+        image: 'https://cesium.com/blog/images/2017/12-20/snowflake_particle.png',
+        rate: 10.0
+    })
+);
+
+// Keep the snow centred on the camera
+scene.preUpdate.addEventListener(function () {
+    const cameraPosition = viewer.camera.positionWC;
+
+    snowSystem.modelMatrix =
+        Cesium.Transforms.eastNorthUpToFixedFrame(cameraPosition);
+
+    snowflakeSystem.modelMatrix =
+        Cesium.Transforms.eastNorthUpToFixedFrame(cameraPosition);
+});
+
+
 /* =====================================
    ⏰ Timeline
 ===================================== */
