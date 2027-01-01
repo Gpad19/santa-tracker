@@ -80,13 +80,14 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
   shouldAnimate: true
 });
 
-  // Adjust Earth's surface imagery
+  // Brighter, richer Earth imagery
 const earthImagery = viewer.imageryLayers.get(0);
 
-earthImagery.brightness = 1.25;
-earthImagery.contrast = 1.05;
-earthImagery.gamma = 1.05;
-earthImagery.saturation = 1.15;
+earthImagery.brightness = 1.8;
+earthImagery.contrast = 1.1;
+earthImagery.gamma = 1.15;
+earthImagery.saturation = 1.2;
+  
 // =====================================
 // Camera controls
 // =====================================
@@ -178,9 +179,9 @@ viewer.scene.preUpdate.addEventListener(
 );
   
 
-// Restore the atmospheric glow around Earth
+// Remove the blue atmospheric glow around Earth's edge
 viewer.scene.skyAtmosphere.show = true;
-viewer.scene.globe.showGroundAtmosphere = true;
+viewer.scene.globe.showGroundAtmosphere = false;
 
 // Keep HDR and bloom disabled
 viewer.scene.highDynamicRange = false;
