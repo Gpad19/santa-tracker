@@ -80,23 +80,27 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
   shouldAnimate: true
 });
 
-  // Apply bright imagery settings to every map layer
-function brightenEarthImagery() {
+// =====================================
+// Brighten all Earth imagery, including Bing
+// =====================================
 
-  for (let i = 0; i < viewer.imageryLayers.length; i++) {
-
-    const layer = viewer.imageryLayers.get(i);
-
-    layer.brightness = 2.8;
-    layer.contrast = 1.3;
-    layer.gamma = 1.5;
-    layer.saturation = 1.5;
-
-  }
+function applyEarthBrightness(layer) {
+  layer.brightness = 1.8;
+  layer.contrast = 1.1;
+  layer.gamma = 1.15;
+  layer.saturation = 1.2;
 }
 
-// Apply to the imagery currently loaded
-brightenEarthImagery();
+// Brighten the imagery already loaded
+for (let i = 0; i < viewer.imageryLayers.length; i++) {
+  applyEarthBrightness(viewer.imageryLayers.get(i));
+}
+
+// Automatically brighten imagery added later,
+// including when a different map layer is selected
+viewer.imageryLayers.layerAdded.addEventListener(
+  applyEarthBrightness
+);
   
 // =====================================
 // Camera controls
