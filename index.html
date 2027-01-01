@@ -79,6 +79,14 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
   timeline: true,
   shouldAnimate: true
 });
+
+  // Adjust Earth's surface imagery
+const earthImagery = viewer.imageryLayers.get(0);
+
+earthImagery.brightness = 1.25;
+earthImagery.contrast = 1.05;
+earthImagery.gamma = 1.05;
+earthImagery.saturation = 1.15;
 // =====================================
 // Camera controls
 // =====================================
