@@ -170,16 +170,16 @@ viewer.scene.preUpdate.addEventListener(
 );
   
 
-// Disable atmospheric glow completely
-viewer.scene.skyAtmosphere.show = false;
-viewer.scene.globe.showGroundAtmosphere = false;
+// Restore the atmospheric glow around Earth
+viewer.scene.skyAtmosphere.show = true;
+viewer.scene.globe.showGroundAtmosphere = true;
 
-// Disable HDR / bloom glow
+// Keep HDR and bloom disabled
 viewer.scene.highDynamicRange = false;
 viewer.scene.postProcessStages.bloom.enabled = false;
 
-// Keep Earth bright without glow
-viewer.scene.globe.enableLighting = false;
+// Restore natural lighting on Earth
+viewer.scene.globe.enableLighting = true;
 
 /* =====================================
    ⏰ Timeline
