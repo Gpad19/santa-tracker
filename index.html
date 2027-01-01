@@ -1062,9 +1062,29 @@ function getSantaCameraTransform(time) {
     new Cesium.Matrix3()
   );
 
+  // Move the camera's focal point slightly backwards
+  // towards the centre of the sleigh.
+  const cameraFocusOffset = new Cesium.Cartesian3(
+    0,
+    -100,
+    0
+  );
+
+  const rotatedOffset = Cesium.Matrix3.multiplyByVector(
+    rotation,
+    cameraFocusOffset,
+    new Cesium.Cartesian3()
+  );
+
+  const focusPosition = Cesium.Cartesian3.add(
+    santaPosition,
+    rotatedOffset,
+    new Cesium.Cartesian3()
+  );
+
   return Cesium.Matrix4.fromRotationTranslation(
     rotation,
-    santaPosition,
+    focusPosition,
     new Cesium.Matrix4()
   );
 }
