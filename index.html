@@ -1109,26 +1109,57 @@ function zoomCameraToSanta(time) {
 let cameraHasStartedFollowing = false;
 function followSantaCamera(scene, time) {
 
+  function followSantaCamera(scene, time) {
+
   const cameraTransform = getSantaCameraTransform(time);
 
   if (!cameraTransform) {
     return;
   }
 
-  // Preserve the camera's current position relative
-  // to Santa, including any user orbit or zoom.
-  const currentOffset = cameraHasStartedFollowing
-    ? Cesium.Cartesian3.clone(viewer.camera.position)
-    : Cesium.Cartesian3.clone(cameraOffset);
-
-  // Move the camera reference frame with Santa,
-  // keeping the current viewing distance and orbit.
-  viewer.camera.lookAtTransform(
-    cameraTransform,
-    currentOffset
+  // Preserve the camera's complete position and orientation
+  // relative to Santa, including orbit and zoom.
+  const savedPosition = Cesium.Cartesian3.clone(
+    viewer.camera.position
   );
 
-  cameraHasStartedFollowing = true;
+  const savedDirection = Cesium.Cartesian3.clone(
+    viewer.camera.direction
+  );
+
+  const savedUp = Cesium.Cartesian3.clone(
+    viewer.camera.up
+  );
+
+  const savedRight = Cesium.Cartesian3.clone(
+    viewer.camera.right
+  );
+
+  // Move the reference frame with Santa without
+  // resetting the camera's viewing direction.
+  viewer.camera.lookAtTransform(cameraTransform);
+
+  // Restore the user's exact camera position and angle
+  // in the new moving reference frame.
+  Cesium.Cartesian3.clone(
+    savedPosition,
+    viewer.camera.position
+  );
+
+  Cesium.Cartesian3.clone(
+    savedDirection,
+    viewer.camera.direction
+  );
+
+  Cesium.Cartesian3.clone(
+    savedUp,
+    viewer.camera.up
+  );
+
+  Cesium.Cartesian3.clone(
+    savedRight,
+    viewer.camera.right
+  );
 }
 
 zoomCameraToSanta(viewer.clock.currentTime);
