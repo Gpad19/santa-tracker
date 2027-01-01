@@ -85,9 +85,9 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
 // =====================================
 
 function applyEarthBrightness(layer) {
-  layer.brightness = 1.6;
+  layer.brightness = 1.2;
   layer.contrast = 1.0;
-  layer.gamma = 1.1;
+  layer.gamma = 1.0;
   layer.saturation = 1.0;
 }
 
@@ -195,7 +195,7 @@ viewer.scene.preUpdate.addEventListener(
 
 // Completely remove the atmospheric glow around Earth
 viewer.scene.skyAtmosphere.show = false;
-viewer.scene.globe.showGroundAtmosphere = true;
+viewer.scene.globe.showGroundAtmosphere = false;
 
 // Keep HDR and bloom disabled
 viewer.scene.highDynamicRange = false;
